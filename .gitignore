@@ -1,0 +1,8 @@
+node_modules/
+*.log
+.DS_Store
+*.tgz
+.cache/
+.render-cache/
+__pycache__/
+*.py[cod]

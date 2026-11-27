@@ -1,0 +1,287 @@
+// The native panel and its settings read a loopback service in Magpie's host.
+import { randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { magpieUI } from './magpie-ui.mjs';
+import * as float from './float.mjs';
+import { exportHud, hudStatus, removeHud } from './hud.mjs';
+import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
+import { accountStatusRevision, describeAll, enabledQuotaRows } from './quotas.mjs';
+import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
+import { isMac } from './paths.mjs';
+
+const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
+const assets = new Map([
+  ['/', ['index.html', 'text/html']], ['/index.html', ['index.html', 'text/html']],
+  ['/static/style.css', ['style.css', 'text/css']], ['/static/app.js', ['app.js', 'text/javascript']],
+]);
+for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
+  assets.set(`/static/logos/${provider}.png`, [`logos/${provider}.png`, 'image/png']);
+}
+const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+export const defaultPort = 3477;
+
+function invalid(message, status = 400) {
+  return Object.assign(new Error(message), { httpStatus: status });
+}
+
+function slugs(input) {
+  if (!Array.isArray(input) || input.length > 1000 || !input.every(s => typeof s === 'string' && /^mqp-[\w.-]{1,120}$/u.test(s))) {
+    throw invalid('账号选择无效，请重新选择。');
+  }
+  return [...new Set(input)];
+}
+
+async function readBody(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw invalid('需要 JSON 请求。', 415);
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 128 * 1024) throw invalid('请求过大。', 413);
+    chunks.push(chunk);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString());
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch { /* report a client error */ }
+  throw invalid('无效的 JSON 对象。');
+}
+
+function json(res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+
+// An export is explicit and takes a snapshot of the requested order. A missing
+// account fails the whole operation, so an incomplete read cannot remove peers.
+export async function doExport(env, mode, requested) {
+  if (!['off', 'hud', 'statusline', 'replace'].includes(mode)) throw invalid('请选择有效的 HUD 模式。');
+  const selection = slugs(requested ?? loadState(env).selection);
+  if (mode === 'off' || !selection.length) {
+    const report = removeHud({ env });
+    saveState({ hudMode: 'off', exportedAt: Date.now(), selection }, env);
+    return { ...report, hud: hudStatus({ env }) };
+  }
+  let rows;
+  try {
+    rows = describeAll(await keptQuotas(env));
+  } catch {
+    throw invalid('无法读取 Magpie 的账号，请在网关恢复后写入。');
+  }
+  const accounts = selection.map(slug => rows.find(row => row.slug === slug));
+  if (accounts.some(row => !row)) throw invalid('选中的账号已不可用或身份不唯一，请检查选择。');
+  const report = exportHud({ accounts, mode, env });
+  saveState({ selection, hudMode: mode, exportedAt: Date.now() }, env);
+  return { ...report, hud: hudStatus({ env }) };
+}
+
+export function createService({ env = process.env, port = Number(env.QHUD_PORT) || defaultPort } = {}) {
+  const controlToken = randomBytes(32).toString('hex');
+  const accountRevision = () => accountStatusRevision(env);
+  let sourcePort = magpiePort(env);
+  let snapshot = { at: 0, accounts: cachedReadings(env, sourcePort), error: '' };
+  let pendingRead, pendingRefresh, watchdog, exporting = false;
+  async function fetchAccounts(fresh) {
+    const port = magpiePort(env);
+    const revision = accountRevision();
+    if (port !== sourcePort) {
+      snapshot = { at: 0, accounts: [], error: '' };
+      sourcePort = port;
+    }
+    try {
+      const raw = fresh ? await refreshQuotas(env) : await keptQuotas(env);
+      const rows = describeAll(raw);
+      if (!snapshot.at || snapshot.error || JSON.stringify(rows) !== JSON.stringify(snapshot.accounts)) {
+        try { storeReadings(env, port, rows); }
+        catch (error) { console.error('[quota-hud] 保存离线读数失败', error.message); }
+      }
+      snapshot = { at: Date.now(), revision, accounts: rows, error: '' };
+    } catch (e) {
+      snapshot = { ...snapshot, at: Date.now(), revision, error: String(e.message || e), accounts: enabledQuotaRows(snapshot.accounts, env).map(a => ({ ...a, stale: true, freshness: 'stale' })) };
+    }
+    return snapshot;
+  }
+  function accounts({ fresh = false } = {}) {
+    if (pendingRefresh) return pendingRefresh;
+    if (fresh) {
+      pendingRefresh = Promise.resolve(pendingRead).then(() => fetchAccounts(true)).finally(() => { pendingRefresh = null; });
+      return pendingRefresh;
+    }
+    if (pendingRead) return pendingRead;
+    if (snapshot.at && snapshot.revision === accountRevision() && Date.now() - snapshot.at < 2000) return Promise.resolve(snapshot);
+    pendingRead = fetchAccounts(false).finally(() => { pendingRead = null; });
+    return pendingRead;
+  }
+  function preferencesRevision(state, accountsRevision) {
+    return JSON.stringify([state.style, state.refreshSeconds, state.floatingSelection, state.floatingOrder || [], accountsRevision]);
+  }
+  async function payload(fresh = false) {
+    const q = await accounts({ fresh });
+    const state = loadState(env);
+    const visible = new Set(q.accounts.map(a => a.slug));
+    const visibleOnly = list => list.filter(slug => visible.has(slug));
+    let hud;
+    try { hud = hudStatus({ env }); } catch (e) {
+      hud = { installed: false, selected: [], entries: [], mode: 'off', error: e.message };
+    }
+    return {
+      preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
+      selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
+      hud: { ...hud, selected: visibleOnly(hud.selected || []) },
+      float: { ...float.status(env), open: state.float.open }, settings: { refreshSeconds: state.refreshSeconds, style: state.style },
+      platform: process.platform, mac: isMac,
+    };
+  }
+  async function handle(req, res) {
+    const host = req.headers.host;
+    if (host !== `127.0.0.1:${service.port}` && host !== `localhost:${service.port}`) throw invalid('仅支持本机访问。', 403);
+    const path = new URL(req.url, service.url).pathname;
+    const control = path === '/control/state' || path === '/control/float';
+    const capabilityAPI = control || path.startsWith('/api/');
+    if (req.headers.origin === 'null' && req.method === 'OPTIONS' && capabilityAPI) {
+      res.writeHead(204, { 'Access-Control-Allow-Origin':'null', 'Access-Control-Allow-Headers':'content-type,x-quota-control', 'Access-Control-Allow-Methods':'GET,POST' });
+      return res.end();
+    }
+    const authorizedControl = capabilityAPI && req.headers['x-quota-control'] === controlToken;
+    if (req.headers.origin && req.headers.origin !== `http://${host}` && !(req.headers.origin === 'null' && authorizedControl)) throw invalid('forbidden origin', 403);
+    if (authorizedControl) res.setHeader('Access-Control-Allow-Origin', 'null');
+    if (control && !authorizedControl) throw invalid('控制凭证已过期，请重新打开插件页面。', 403);
+    if (path === '/settings') {
+      if (req.method !== 'GET') throw invalid('method not allowed',405);
+      const html = readFileSync(join(webDir, 'index.html'), 'utf8').replace('<head>', `<head><meta name="quota-control" content="${controlToken}">`);
+      res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"frame-ancestors 'self' wails://localhost http://127.0.0.1:* http://localhost:*"});
+      return res.end(html);
+    }
+    if (path === '/launcher' || path === '/control.js') {
+      if (req.method !== 'GET') throw invalid('method not allowed',405);
+      const script = path === '/control.js';
+      let text = readFileSync(join(webDir, script ? 'control.js' : 'launcher.html'), 'utf8');
+      if (!script) text = text.replace('__CONTROL_TOKEN__', controlToken);
+      res.writeHead(200, {'content-type':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer'});
+      return res.end(text);
+    }
+    if (path === '/control/state') return json(res,200,{running:float.status(env).running, accountsRevision: accountRevision()});
+    if (path === '/control/float') {
+      const body = await readBody(req);
+      if (typeof body.open !== 'boolean') throw invalid('需要指定开关状态');
+      const pid = body.open ? float.open(service.url,env).pid : (float.close(env),0);
+      saveState({float:{open:body.open,pid}},env);
+      return json(res,200,{running:float.status(env).running});
+    }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    if (req.method === 'GET') {
+      if (path === '/api/state') return json(res, 200, await payload());
+      if (path === '/api/preferences') return json(res, 200, {revision: preferencesRevision(loadState(env), accountRevision())});
+      if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
+      const asset = assets.get(path);
+      if (!asset) throw invalid('not found', 404);
+      const filename = join(webDir, asset[0]);
+      const size = statSync(filename).size;
+      res.writeHead(200, { 'content-type': asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1], 'content-length': size, 'cache-control': 'no-cache' });
+      createReadStream(filename).on('error', e => res.destroy(e)).pipe(res);
+      return;
+    }
+    if (req.method !== 'POST') throw invalid('method not allowed', 405);
+    const body = await readBody(req);
+    switch (path) {
+      case '/api/magpie-panel':
+      case '/api/plugin-settings': {
+        await magpieUI(path === '/api/magpie-panel' ? 'panel' : 'settings', env);
+        return json(res, 200, { ok: true });
+      }
+      case '/api/refresh': return json(res, 200, await payload(true));
+      case '/api/selection':
+      case '/api/floating-selection': {
+        if (path === '/api/floating-selection' && Object.hasOwn(body, 'order')) slugs(body.order);
+        const field = path === '/api/selection' ? 'selection' : 'floatingSelection';
+        if (field === 'floatingSelection' && body.slugs === null) {
+          saveState({ floatingSelection: null }, env);
+        } else {
+          const picked = slugs(body.slugs);
+          const q = await accounts();
+          const known = new Set(q.accounts.map(a => a.slug));
+          saveState({ [field]: picked.filter(s => known.has(s)) }, env);
+        }
+        if (field === 'floatingSelection' && Object.hasOwn(body, 'order')) saveState({ floatingOrder: slugs(body.order) }, env);
+        break;
+      }
+      case '/api/hud': {
+        if (exporting) throw invalid('已有一次 HUD 写入正在执行。', 409);
+        exporting = true;
+        try {
+          const selection = Object.hasOwn(body, 'slugs') ? slugs(body.slugs) : undefined;
+          const report = await doExport(env, body.mode, selection);
+          return json(res, 200, { ...report, state: await payload() });
+        } catch (e) { throw invalid(e.message); }
+        finally { exporting = false; }
+      }
+      case '/api/float': {
+        if (typeof body.open !== 'boolean') throw invalid('需要指定窗口的开关状态。');
+        const pid = body.open ? float.open(service.url, env).pid : (float.close(env), 0);
+        saveState({ float: { open: body.open, pid } }, env);
+        const state = await payload();
+        return json(res, 200, { float: state.float, state });
+      }
+      case '/api/float/closed':
+        saveState({ float: { open: false, pid: 0 } }, env);
+        return json(res, 200, { ok: true });
+      case '/api/settings': {
+        const patch = {};
+        if (Object.hasOwn(body, 'style')) {
+          if (!panelStyles.includes(body.style)) throw invalid('请选择卡片、玻璃、紧凑或列表样式。');
+          patch.style = body.style;
+        }
+        const seconds = body.refreshSeconds;
+        if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;
+        if (Object.keys(patch).length) saveState(patch, env);
+        break;
+      }
+      default: throw invalid('not found', 404);
+    }
+    return json(res, 200, await payload());
+  }
+  const server = createServer((req, res) => {
+    handle(req, res).catch(e => json(res, e.httpStatus || (e.code === 'unsupported' ? 400 : 500), { error: e.message }));
+  });
+  function restore() {
+    if (!isMac || !loadState(env).float.open || float.status(env).running) return;
+    try {
+      const { pid } = float.open(service.url, env);
+      saveState({ float: { open: true, pid } }, env);
+    } catch (e) { console.error('[quota-hud] 恢复悬浮窗失败', e.message); }
+  }
+  const service = {
+    server, port, url: `http://127.0.0.1:${port}/`, accounts,
+    async start({ waitMs = 45_000 } = {}) {
+      const until = Date.now() + waitMs;
+      for (;;) {
+        try {
+          await new Promise((resolve, reject) => {
+            const failed = e => { server.removeListener('listening', ready); reject(e); };
+            const ready = () => { server.removeListener('error', failed); resolve(); };
+            server.once('error', failed).once('listening', ready).listen(port, '127.0.0.1');
+          });
+          break;
+        } catch (e) {
+          if (e.code !== 'EADDRINUSE' || Date.now() >= until) throw e;
+          await new Promise(r => setTimeout(r, 400));
+        }
+      }
+      service.port = server.address().port;
+      service.url = `http://127.0.0.1:${service.port}/`;
+      restore();
+      watchdog = setInterval(restore, 30_000);
+      watchdog.unref?.();
+      return service;
+    },
+    async stop() {
+      clearInterval(watchdog);
+      await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
+    },
+  };
+  return service;
+}

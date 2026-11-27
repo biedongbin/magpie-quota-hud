@@ -1,0 +1,24 @@
+{
+  "version": "0.5.0",
+  "fixture": true,
+  "network": "loopback only",
+  "captures": [
+    "card",
+    "glass",
+    "compact",
+    "list",
+    "settings",
+    "statusline"
+  ],
+  "wrapperRuns": [
+    {
+      "mode": "statusline",
+      "output": "Claude Code · demo project | Codex 5h \u001b[32m32%\u001b[0m Weekly \u001b[32m58%\u001b[0m | ZCode 5h \u001b[32m18%\u001b[0m Weekly \u001b[32m46%\u001b[0m\n"
+    },
+    {
+      "mode": "replace",
+      "output": "Codex 5h \u001b[32m32%\u001b[0m Weekly \u001b[32m58%\u001b[0m | ZCode 5h \u001b[32m18%\u001b[0m Weekly \u001b[32m46%\u001b[0m\n"
+    }
+  ],
+  "restoreVerified": true
+}

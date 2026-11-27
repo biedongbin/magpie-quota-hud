@@ -1,0 +1,54 @@
+{
+  "name": "magpie-quota-hud",
+  "version": "0.5.0",
+  "description": "A floating quota window for magpie, and selected accounts written into Claude Code's HUD",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "server",
+    "web",
+    "helper",
+    "docs/floating-styles.png",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+    "page"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "quota",
+    "claude-hud",
+    "statusline"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test --test-timeout=60000 test/*.test.mjs",
+    "start": "node server/main.mjs",
+    "check": "node --check index.js && node --check server/main.mjs && node --check server/service.mjs"
+  },
+  "magpie": {
+    "options": {
+      "command": "",
+      "at": 0
+    },
+    "page": {
+      "title": "Quota HUD",
+      "titles": {
+        "zh": "额度悬浮窗",
+        "zh-TW": "額度懸浮窗"
+      },
+      "file": "page/index.html",
+      "service": {
+        "port": 3477
+      }
+    }
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "version": "0.5.0",
+  "tools": {
+    "python": "3.14.5",
+    "pillow": "12.3.0",
+    "numpy": "2.4.6",
+    "ffmpeg": "ffmpeg version 7.1.1 Copyright (c) 2000-2025 the FFmpeg developers",
+    "ffprobe": "ffprobe version 7.1.1 Copyright (c) 2007-2025 the FFmpeg developers"
+  },
+  "inputs": {
+    "storyboard.json": {
+      "sha256": "7e2f4c37d88faa827fe6810118398e4a4291bc19cf88a36d677f36b8c5798581"
+    },
+    "render.py": {
+      "sha256": "03b2e70506b82c6e8724bc35aa423a835d77a62bc100565621c5a653520ab0c9"
+    },
+    "assets/card.png": {
+      "sha256": "d2e670a0a7aae2b071b035c6ded64ee005627fce3d5ec9dc5585a80d9723df84",
+      "size": [
+        1020,
+        1092
+      ]
+    },
+    "assets/compact.png": {
+      "sha256": "fafef15e6ee8e435a8508e165c2ef8bf0646f2be092bb488fcffba7f72a63afa",
+      "size": [
+        900,
+        306
+      ]
+    },
+    "assets/glass.png": {
+      "sha256": "aa608ed11573a18871390504167b5621d4c9e01741c591acf92583aa207fe2d5",
+      "size": [
+        1020,
+        1101
+      ]
+    },
+    "assets/list.png": {
+      "sha256": "9b71cc8d301a561212fd8cd9fc211bc8411cb348d37cb7c47e479be24d710c7c",
+      "size": [
+        1020,
+        432
+      ]
+    },
+    "assets/settings.png": {
+      "sha256": "6a6836f94c0aaef50ec9cfa63811abec9c8521d59736012187087b70e33aad1b",
+      "size": [
+        2520,
+        1323
+      ]
+    },
+    "assets/statusline.png": {
+      "sha256": "6d7a2eff5555c4819e79bccac6bcbd6a4c7256ab248f557b811a63a9ed539042",
+      "size": [
+        2200,
+        960
+      ]
+    },
+    "capture.mjs": {
+      "sha256": "5cc8dda7c80da09e13e807a8d3cca7748f088c79f7ae1a0c0bf7f2b26eef9f1a"
+    },
+    "assets/capture-evidence.json": {
+      "sha256": "741eac4ef20d70b6b337b98dd07d92e5e35b91b09e6092b67ae2e9aa4afa4b98"
+    }
+  },
+  "media": {
+    "magpie-quota-hud-en.mp4": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "sample_aspect_ratio": "1:1",
+          "display_aspect_ratio": "16:9",
+          "pix_fmt": "yuv420p",
+          "color_space": "bt709",
+          "avg_frame_rate": "30/1",
+          "start_time": "0.000000",
+          "duration": "30.000000",
+          "nb_frames": "900",
+          "nb_read_frames": "900"
+        }
+      ],
+      "format": {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "start_time": "0.000000",
+        "duration": "30.000000",
+        "size": "536936"
+      },
+      "mp4_sha256": "635fcde034d28ce6ba85346d5ac901a846ac848697f9889d043fc3e448632c4a",
+      "top_level_atoms": [
+        "ftyp",
+        "moov",
+        "free",
+        "mdat"
+      ],
+      "cover": {
+        "file": "magpie-quota-hud-en.jpg",
+        "sha256": "b4978fe7537a870ff1c77445d96c061495f4e5d56479a817293f018fb9d55612",
+        "source_frame": 90
+      },
+      "contact_sheet": {
+        "file": "contact-en.jpg",
+        "sha256": "cc146546b4e08046dcda035263d27b44c93ab4bc4ca42ca4fd8387e02447ec3f",
+        "frames": [
+          0,
+          90,
+          203,
+          240,
+          334,
+          420,
+          525,
+          620,
+          684,
+          725,
+          780,
+          899
+        ]
+      },
+      "strict_decode": "passed"
+    },
+    "magpie-quota-hud-zh-CN.mp4": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 1280,
+          "height": 720,
+          "sample_aspect_ratio": "1:1",
+          "display_aspect_ratio": "16:9",
+          "pix_fmt": "yuv420p",
+          "color_space": "bt709",
+          "avg_frame_rate": "30/1",
+          "start_time": "0.000000",
+          "duration": "30.000000",
+          "nb_frames": "900",
+          "nb_read_frames": "900"
+        }
+      ],
+      "format": {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "start_time": "0.000000",
+        "duration": "30.000000",
+        "size": "555763"
+      },
+      "mp4_sha256": "f3cefb033a9995e3519e1268c9630604f29e26783a31ebeb1d4c935790a38e62",
+      "top_level_atoms": [
+        "ftyp",
+        "moov",
+        "free",
+        "mdat"
+      ],
+      "cover": {
+        "file": "magpie-quota-hud-zh-CN.jpg",
+        "sha256": "b89e4972563dc492688f1fd879a8153a80b39f47f4017fa931b91f2a680e833d",
+        "source_frame": 90
+      },
+      "contact_sheet": {
+        "file": "contact-zh-CN.jpg",
+        "sha256": "61323ed32bd3071880abe8bc4cfd60f806b63e380ae6b28c14f6949efc7511ac",
+        "frames": [
+          0,
+          90,
+          203,
+          240,
+          334,
+          420,
+          525,
+          620,
+          684,
+          725,
+          780,
+          899
+        ]
+      },
+      "strict_decode": "passed"
+    }
+  },
+  "typefaces": {
+    "serif": {
+      "font_file": "Supplemental/Georgia.ttf",
+      "index": 0,
+      "sha256": "4f54eb299fccea7f103edeb0d92437359bfd4441811d53222b82b335369f6218"
+    },
+    "sans": {
+      "font_file": "Supplemental/Arial.ttf",
+      "index": 0,
+      "sha256": "525979822591a3447cfc49d943d6f7683508e25543407871c0ed8fed05fd2bd9"
+    },
+    "bold": {
+      "font_file": "Supplemental/Arial Bold.ttf",
+      "index": 0,
+      "sha256": "d72db21f9242aedd6b917d8549ad5921766b24d5f8d0becfda2ff4c620b3c2e0"
+    },
+    "mono": {
+      "font_file": "Supplemental/Courier New Bold.ttf",
+      "index": 0,
+      "sha256": "500df4e46b554ae7d646e8727952fd8c7e60e94423481f6b82325cfddba2ee6a"
+    },
+    "zh-title": {
+      "font_file": "Supplemental/Songti.ttc",
+      "index": 1,
+      "sha256": "dd2f0628d302f322a2e9c3cf3253d5e73f418275e1f1421c84a7c65ce5a87777"
+    },
+    "zh-sans": {
+      "font_file": "Hiragino Sans GB.ttc",
+      "index": 0,
+      "sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a"
+    },
+    "zh-bold": {
+      "font_file": "Hiragino Sans GB.ttc",
+      "index": 2,
+      "sha256": "ca1e9bf621f13ddc4800bfb74d0124571dfc25a1678a28d6e7dbcf39fad2504a"
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "product": "Magpie Quota HUD",
+  "version": "0.5.0",
+  "fps": 30,
+  "size": [1280, 720],
+  "frames": 900,
+  "poster_frame": 90,
+  "chapters": [
+    {
+      "frame": 0,
+      "evidence": "web/app.js, readings() and cardMetrics()",
+      "en": {"nav": "Overview", "kicker": "Floating window", "title": ["Quota on", "your desktop"], "caption": ["See how much of each account’s", "allowance you’ve used this cycle."], "detail": "Codex · 5-hour window", "value": "32% used"},
+      "zh-CN": {"nav": "额度速览", "kicker": "桌面悬浮窗", "title": ["各周期用量，", "桌面一眼可见"], "caption": ["每个账号并排显示各周期的已用比例。", "图中 Codex 同时显示 5 小时和周额度。"], "detail": "Codex · 5 小时周期", "value": "已用 32%"}
+    },
+    {
+      "frame": 195,
+      "evidence": "web/app.js, cardMetrics(), glassMetrics(), compactMetrics(), listMetrics()",
+      "en": {"nav": "Layouts", "kicker": "Display styles", "title": ["Four ways to", "read quota"], "layouts": ["Card", "Glass", "Compact", "List"]},
+      "zh-CN": {"nav": "显示样式", "kicker": "显示样式", "title": ["同一组额度，", "四种看法"], "layouts": ["卡片", "玻璃", "紧凑", "列表"]}
+    },
+    {
+      "frame": 465,
+      "evidence": "web/index.html, #settings-controls; web/app.js, renderOverview()",
+      "en": {"nav": "Settings", "kicker": "Plugin settings", "title": ["Choose your", "accounts"]},
+      "zh-CN": {"nav": "插件设置", "kicker": "插件设置", "title": ["选择账号，", "调整显示顺序"]}
+    },
+    {
+      "frame": 675,
+      "evidence": "web/index.html, #export, #export-replace, #export-off; server/hud-statusline.mjs, previous() and accountText()",
+      "en": {"nav": "Status line", "kicker": "Claude Code", "title": ["Quota in the status line"], "caption": ["Append quota to your current line, replace it, or restore the original."]},
+      "zh-CN": {"nav": "状态栏", "kicker": "Claude Code", "title": ["在状态栏查看额度"], "caption": ["可在原状态栏末尾追加额度，也可覆盖显示，或恢复原配置。"]}
+    }
+  ],
+  "shots": [
+    {"frame": 0, "chapter": 0, "asset": "card"},
+    {"frame": 195, "chapter": 1, "asset": "glass", "selected": 1, "en": ["Glass brings the most-used cycle", "to the front for each account."], "zh-CN": ["玻璃样式放大每个账号中", "使用率最高的周期。"]},
+    {"frame": 285, "chapter": 1, "asset": "compact", "selected": 2, "en": ["Compact puts each account and", "its cycles on a single row."], "zh-CN": ["紧凑样式将同一账号的各个周期", "并排收进一行。"]},
+    {"frame": 375, "chapter": 1, "asset": "list", "selected": 3, "en": ["List gives each cycle its own row", "and usage bar."], "zh-CN": ["列表样式每行显示一个周期，", "可逐行对照用量进度。"]},
+    {"frame": 465, "chapter": 2, "asset": "settings", "crop": [35, 160, 1245, 1288], "en": ["Pick the accounts shown on the HUD", "and set its reading interval."], "zh-CN": ["选择悬浮窗显示的账号，", "并设置读取额度的间隔。"]},
+    {"frame": 570, "chapter": 2, "asset": "settings", "crop": [1275, 160, 2488, 1288], "en": ["Choose and reorder status-line", "accounts separately for Claude Code."], "zh-CN": ["Claude Code 状态栏可以单独", "勾选账号，并用箭头调整顺序。"]},
+    {"frame": 675, "chapter": 3, "asset": "statusline"}
+  ],
+  "review_frames": [0, 90, 203, 240, 334, 420, 525, 620, 684, 725, 780, 899]
+}

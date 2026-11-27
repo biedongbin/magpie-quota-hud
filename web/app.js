@@ -1,0 +1,566 @@
+const $ = id => document.getElementById(id);
+const settingsPage = location.pathname.endsWith('/settings');
+const controlToken = document.querySelector('meta[name="quota-control"]')?.content;
+const bridge = !settingsPage && window.webkit?.messageHandlers?.frame;
+const post = message => bridge?.postMessage(message);
+const panel = $('panel');
+if (bridge) document.body.classList.add('native');
+$('close').hidden = !bridge;
+panel.classList.toggle('configuring', settingsPage);
+$('settings-view').hidden = !settingsPage;
+$('overview').hidden = settingsPage;
+$('reveal').hidden = settingsPage;
+if (settingsPage) document.title = '额度悬浮窗设置 · Magpie';
+
+let data, busy = false, refreshing = false;
+let floating = null, floatingOrder = [], picked = [];
+let readVersion = 0, timer, chromeTimer, refreshTimer, readError = '', lastFit = 0;
+let running = null, statusVersion = 0, statusTimer;
+let fittedStyle = '';
+const styleNames = new Set(['card', 'glass', 'compact', 'list']);
+const logoProviders = new Set(['codex', 'zcode', 'ollama-cloud', 'clinepass']);
+const measure = document.createElement('canvas').getContext('2d');
+const pickStructures = new Map();
+const numbers = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
+const time = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i]));
+
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function result(id, text = '', error = false) {
+  const node = $(id);
+  node.classList.toggle('bad', error);
+  node.textContent = text;
+}
+function age(iso) {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at) || at > Date.now()) return '读取时间未知';
+  const minutes = Math.floor((Date.now() - at) / 60000);
+  if (minutes < 1) return '刚刚读取';
+  if (minutes < 60) return `${minutes} 分钟前读取`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前读取`;
+  return `${Math.floor(minutes / 1440)} 天前读取`;
+}
+function resetText(seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const date = new Date(seconds * 1000);
+  if (!Number.isFinite(date.getTime())) return '';
+  const mins = Math.ceil((date.getTime() - Date.now()) / 60000);
+  const remaining = mins <= 0 ? '已到重置时间' : mins >= 1440 ? `${Math.floor(mins / 1440)} 天 ${Math.floor(mins % 1440 / 60)} 小时后重置` : mins >= 60 ? `${Math.floor(mins / 60)} 小时 ${mins % 60} 分钟后重置` : `${mins} 分钟后重置`;
+  return `${remaining} · ${time.format(date)}`;
+}
+function compactLabel(label) {
+  return label.replace(/^(5小时|5 hours?)$/i, '5h').replace(/^(本周|this week|week|weekly)$/i, '周')
+    .replace(/^(本月|this month|month|monthly)$/i, '月').replace(/^daily$/i, '日').replace(/^MCP\s*·\s*Month$/i, 'MCP月');
+}
+function readings(account) {
+  return (account.windows || []).filter(w => Number.isFinite(w.used_percentage)).map(w => ({
+    label: w.label, short: compactLabel(w.label), ratio: w.used_percentage,
+    value: `${numbers.format(w.used_percentage)}%`, reset: resetText(w.resets_at),
+  }));
+}
+function readingStatus(account) {
+  if (account.error || account.freshness === 'error') return '异常';
+  if (account.freshness === 'unknown') return '时间未知';
+  if (account.stale || account.freshness === 'stale' || readError || data.magpie.error) return '旧值';
+  return '';
+}
+function accountName(account, showStatus = true) {
+  const name = el('div', 'account-name');
+  const status = readingStatus(account);
+  name.title = [account.label, account.user, status, account.error, age(account.readAt)].filter(Boolean).join(' · ');
+  const logo = el('span', 'provider-logo fallback-logo');
+  logo.setAttribute('aria-hidden', 'true');
+  if (logoProviders.has(account.provider)) {
+    const img = el('img');
+    img.alt = '';
+    img.className = account.provider === 'zcode' ? 'color-logo' : 'mono-logo';
+    img.src = `static/logos/${account.provider}.png`;
+    img.onerror = () => { img.remove(); logo.classList.add('fallback-logo'); };
+    logo.classList.remove('fallback-logo');
+    logo.append(img);
+  }
+  name.append(logo, el('span', 'name-text', account.label));
+  if (showStatus && status) name.append(el('span', account.error ? 'flag error' : 'flag', status));
+  return name;
+}
+function meter(account, m) {
+  const bar = el('span', m.ratio >= 90 ? 'meter warn' : 'meter');
+  bar.style.setProperty('--fill', `${Math.max(0, Math.min(100, m.ratio))}%`);
+  bar.setAttribute('role', 'meter');
+  bar.setAttribute('aria-label', `${account.label} ${m.label} 已用`);
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', '100');
+  bar.setAttribute('aria-valuenow', String(m.ratio));
+  bar.setAttribute('aria-valuetext', m.value);
+  return bar;
+}
+function metric(m) {
+  const cell = el('div', 'metric');
+  cell.title = [m.label, `已用 ${m.value}`, m.reset].filter(Boolean).join(' · ');
+  cell.append(el('span', 'period', m.short), el('span', 'value', m.value));
+  return cell;
+}
+function cardMetrics(section, account, metrics) {
+  const grid = el('div', 'card-grid');
+  grid.style.setProperty('--columns', Math.min(metrics.length, 3));
+  for (const m of metrics) {
+    const cell = metric(m);
+    cell.append(meter(account, m));
+    grid.append(cell);
+  }
+  section.append(accountName(account), grid);
+  if (readingStatus(account)) section.append(el('p', 'timestamp', account.error || age(account.readAt)));
+}
+function glassMetrics(section, account, metrics) {
+  const primary = metrics.reduce((top, m) => m.ratio > top.ratio ? m : top);
+  const hero = el('div', 'glass-primary');
+  const caption = el('div', 'glass-caption');
+  caption.append(meter(account, primary), el('span', 'timestamp', account.error || age(account.readAt)));
+  hero.append(metric(primary), caption);
+  section.append(accountName(account), hero);
+  if (metrics.length > 1) {
+    const rest = el('div', 'glass-secondary');
+    rest.append(...metrics.filter(m => m !== primary).map(metric));
+    section.append(rest);
+  }
+}
+function compactMetrics(section, account, metrics) {
+  const grid = el('div', 'compact-grid');
+  for (const m of metrics) {
+    const cell = metric(m);
+    cell.append(meter(account, m));
+    grid.append(cell);
+  }
+  section.append(accountName(account), grid);
+}
+function listMetrics(section, account, metrics) {
+  for (const m of metrics) {
+    const row = metric(m);
+    row.prepend(accountName(account, false));
+    row.insertBefore(meter(account, m), row.lastElementChild);
+    section.append(row);
+  }
+}
+function columnWidth(texts, font, extra, min, max) {
+  measure.font = `${font}px -apple-system, BlinkMacSystemFont, sans-serif`;
+  return Math.ceil(Math.min(max, texts.reduce((width, t) => Math.max(width, measure.measureText(t).width + extra), min)));
+}
+function currentStyle() {
+  return styleNames.has(data?.settings?.style) ? data.settings.style : 'card';
+}
+function syncStylePicker() {
+  $('style').value = currentStyle();
+  $('style').disabled = !data || busy;
+}
+function renderOverview() {
+  if (!data || settingsPage) return;
+  const layout = currentStyle();
+  panel.dataset.style = layout;
+  const order = data.floatingOrder || [];
+  const ranked = [...data.accounts].sort((a,b) => (order.indexOf(a.slug) < 0 ? order.length : order.indexOf(a.slug)) - (order.indexOf(b.slug) < 0 ? order.length : order.indexOf(b.slug)));
+  const accounts = ranked.filter(a => data.floatingSelection == null || data.floatingSelection.includes(a.slug));
+  const rows = accounts.map(account => ({ account, metrics: readings(account) })).filter(row => row.metrics.length);
+  const cards = $('cards');
+  cards.dataset.layout = layout;
+  if (layout === 'compact' || layout === 'list') {
+    cards.style.setProperty('--name-width', `${columnWidth(rows.map(row => row.account.label), 10.5, 19, 50, 90)}px`);
+    if (layout === 'list') cards.style.setProperty('--period-width', `${columnWidth(rows.flatMap(row => row.metrics.map(m => m.short)), 10, 0, 18, 44)}px`);
+  }
+  const render = { card: cardMetrics, glass: glassMetrics, compact: compactMetrics, list: listMetrics }[layout];
+  const nodes = rows.map(({ account, metrics }) => {
+    const section = el('article', readingStatus(account) ? 'account old' : 'account');
+    section.setAttribute('aria-label', account.label);
+    render(section, account, metrics);
+    return section;
+  });
+  $('open-quota').hidden = !nodes.length;
+  if (!nodes.length) {
+    const empty = el('div', 'empty', accounts.length || !data.accounts.length ? '暂无账号额度' : '没有选中可显示的账号');
+    const button = el('button', 'secondary', '选择显示账号');
+    button.onclick = openPluginSettings;
+    empty.append(button);
+    nodes.push(empty);
+  }
+  cards.replaceChildren(...nodes);
+  fit();
+}
+function showConnection() {
+  const message = readError || data?.magpie.error || '';
+  const node = $('connection');
+  node.hidden = !message;
+  if (message) {
+    const source = readError ? '插件服务连接失败' : 'Magpie 读取失败';
+    node.textContent = `${source}${data?.accounts.length ? '，显示上次读数' : ''} · ${message}`;
+  }
+  if (!data && message) $('cards').replaceChildren(el('p', 'empty', '可点刷新重试'));
+}
+function feedbackForEdit(target) {
+  result(target === 'hud' ? 'hud-result' : 'floating-result');
+  renderSettings();
+}
+function pickList(target, draft) {
+  const accounts = data.accounts.map(a => ({ slug: a.slug, label: a.label, info: a.user || a.provider }));
+  const order = target === 'floating' ? floatingOrder : picked;
+  accounts.sort((a,b) => (order.indexOf(a.slug) < 0 ? order.length : order.indexOf(a.slug)) - (order.indexOf(b.slug) < 0 ? order.length : order.indexOf(b.slug)));
+  const list = $(`${target}-pick`);
+  const signature = JSON.stringify([accounts, busy, draft]);
+  if (pickStructures.get(target) !== signature) {
+    const focus = list.contains(document.activeElement) ? document.activeElement.value : null;
+    list.replaceChildren(...accounts.map(a => {
+      const li = el('li'), label = el('label'), input = el('input'), name = el('span', 'identity');
+      input.type = 'checkbox';
+      input.value = a.slug;
+      name.append(el('span', '', a.label), el('span', 'who', a.info));
+      label.append(input, name);
+      li.append(label);
+      const controls = el('span', 'order-controls');
+      for (const [direction, text, delta] of [['上移', '↑', -1], ['下移', '↓', 1]]) {
+        const button = el('button', 'reorder', text);
+        button.type = 'button';
+        button.setAttribute('aria-label', `${direction} ${a.label}`);
+        button.title = `${direction} ${a.label}`;
+        const movable = target === 'hud' ? accounts.filter(row => picked.includes(row.slug)) : accounts;
+        const position = movable.findIndex(row => row.slug === a.slug);
+        button.disabled = busy || position < 0 || (delta < 0 ? position === 0 : position === movable.length - 1);
+        button.onclick = () => {
+          const sequence = movable.map(row => row.slug);
+          [sequence[position], sequence[position + delta]] = [sequence[position + delta], sequence[position]];
+          if (target === 'floating') floatingOrder = sequence;
+          else picked = sequence.filter(slug => picked.includes(slug));
+          pickStructures.delete(target);
+          feedbackForEdit(target);
+          $(`${target}-pick`).querySelector(`button[aria-label="${CSS.escape(direction + ' ' + a.label)}"]`)?.focus();
+        };
+        controls.append(button);
+      }
+      li.append(controls);
+      return li;
+    }));
+    if (!accounts.length) list.append(el('li', 'hint', '暂无可选账号'));
+    pickStructures.set(target, signature);
+    if (focus) list.querySelector(`input[value="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+  }
+  for (const input of list.querySelectorAll('input')) {
+    input.checked = draft == null || draft.includes(input.value);
+    input.disabled = busy;
+  }
+}
+function changePick(kind, input) {
+  if (!(input instanceof HTMLInputElement)) return;
+  const draft = kind === 'hud' ? picked : floating ?? data.accounts.map(a => a.slug);
+  const next = input.checked ? [...new Set([...draft, input.value])] : draft.filter(s => s !== input.value);
+  if (kind === 'hud') picked = next; else floating = next;
+  feedbackForEdit(kind);
+}
+function renderSettings() {
+  if (!data || !settingsPage) return;
+  $('settings-controls').disabled = busy;
+  syncStylePicker();
+  $('all').checked = floating == null;
+  $('all').disabled = busy;
+  pickList('floating', floating);
+  pickList('hud', picked);
+  const floatDirty = !same(floating, data.floatingSelection ?? null) || !same(floatingOrder, data.floatingOrder || []);
+  const draftDirty = !same(picked, data.selection);
+  const exported = data.hud.selected || [];
+  const active = data.hud.mode !== 'off';
+  const existing = data.hud.hasExistingStatusline;
+  $('save-floating').disabled = busy || !floatDirty;
+  $('save-draft').disabled = busy || !draftDirty;
+  $('floating-count').textContent = `${floating == null ? '含新增账号' : `${floating.length} 个账号`}${floatDirty ? ' · 未保存' : ''}`;
+  $('draft-count').textContent = `${picked.length} 个账号 · ${draftDirty ? '草稿未保存' : '草稿已保存'}`;
+  const current = data.hud.mode === 'replace' ? '已覆盖' : existing ? '已追加' : '已创建';
+  $('hud-state').textContent = active ? `${current} · ${exported.length} 个启用账号` : '尚未应用';
+  $('hud-note').classList.toggle('bad', !!data.hud.error);
+  $('hud-note').textContent = data.hud.error ? 'Claude Code 配置无法读取，请修复后重试。'
+    : existing ? '追加：保留原状态栏，在末尾显示所选额度。覆盖：只显示所选 Magpie 额度。两种方式都可恢复原状态栏。'
+    : '当前没有其他状态栏命令。创建后只显示所选的 Magpie 额度。';
+  $('export').textContent = existing ? '追加到现有状态栏' : '创建额度状态栏';
+  $('export-replace').hidden = !existing;
+  $('export').disabled = $('export-replace').disabled = busy || !picked.length || !!data.hud.error;
+  $('export-off').disabled = busy || !active || !!data.hud.error;
+  const seconds = String(data.settings.refreshSeconds);
+  if (![...$('every').options].some(o => o.value === seconds)) $('every').add(new Option(`${seconds} 秒`, seconds));
+  $('every').value = seconds;
+  $('every').disabled = busy;
+  renderWindowStatus();
+}
+function renderWindowStatus() {
+  $('window-actions').hidden = data?.mac === false;
+  $('float-note').textContent = running === null ? '窗口状态未知' : running ? '悬浮窗已打开' : '悬浮窗已关闭';
+  $('toggle-float').textContent = running ? '关闭悬浮窗' : '打开悬浮窗';
+  $('toggle-float').disabled = busy || running === null;
+}
+async function readWindowStatus() {
+  const version = ++statusVersion;
+  clearTimeout(statusTimer);
+  try {
+    const status = await request('control/state');
+    if (version === statusVersion) {
+      running = status.running;
+      if (data && status.accountsRevision !== data.accountsRevision && !busy && !refreshing) await load();
+    }
+  } catch {
+    if (version === statusVersion) running = null;
+  } finally {
+    if (version === statusVersion) {
+      renderWindowStatus();
+      if (!document.hidden) statusTimer = setTimeout(readWindowStatus, 2000);
+    }
+  }
+}
+function accept(next, committed) {
+  if (!data || committed === 'floating' || same(floatingOrder, data.floatingOrder || [])) floatingOrder = [...(next.floatingOrder || [])];
+  if (!data || committed === 'floating' || same(floating, data.floatingSelection ?? null)) floating = next.floatingSelection ?? null;
+  if (!data || committed === 'hud' || same(picked, data.selection)) picked = [...next.selection];
+  const visible = new Set(next.accounts.map(a => a.slug));
+  if (data?.accounts.some(a => !visible.has(a.slug))) {
+    result('hud-result');
+    result('floating-result');
+  }
+  picked = picked.filter(slug => visible.has(slug));
+  if (floating !== null) floating = floating.filter(slug => visible.has(slug));
+  floatingOrder = floatingOrder.filter(slug => visible.has(slug));
+  data = next;
+  readError = '';
+  showConnection();
+  renderOverview();
+  renderSettings();
+}
+async function request(path, body) {
+  const headers = {};
+  if (controlToken) headers['X-Quota-Control'] = controlToken;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(new URL(path, location.href), {
+    method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+  });
+  const json = await res.json();
+  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  return json;
+}
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(() => { if (document.hidden) schedule(); else load(); }, (data?.settings.refreshSeconds || 60) * 1000);
+}
+async function load(fresh = false) {
+  if (busy || refreshing) return;
+  const version = ++readVersion;
+  if (fresh) {
+    refreshing = true;
+    $('refresh').disabled = true;
+    $('refresh').setAttribute('aria-busy', 'true');
+    clearTimeout(refreshTimer);
+    $('refresh-state').textContent = '刷新中…';
+    $('announce').textContent = '正在刷新额度';
+  }
+  try {
+    const next = await request(fresh ? 'api/refresh' : 'api/state', fresh ? {} : undefined);
+    if (version === readVersion) {
+      accept(next);
+      if (fresh) {
+        const message = next.magpie.error ? '刷新失败' : '已刷新';
+        $('refresh-state').textContent = message;
+        $('announce').textContent = message;
+      }
+    }
+  } catch (e) {
+    if (version === readVersion) {
+      readError = e.message;
+      showConnection();
+      renderOverview();
+      if (fresh) $('refresh-state').textContent = '刷新失败';
+    }
+  } finally {
+    if (fresh) {
+      refreshing = false;
+      $('refresh').disabled = busy;
+      $('refresh').removeAttribute('aria-busy');
+      refreshTimer = setTimeout(() => { $('refresh-state').textContent = ''; }, 5000);
+    }
+    schedule();
+  }
+}
+async function mutate(id, path, body, committed, success) {
+  if (busy) return;
+  busy = true;
+  ++readVersion;
+  clearTimeout(timer);
+  $('refresh').disabled = true;
+  $('style').disabled = true;
+  renderSettings();
+  result(id, id === 'style-result' ? '' : '正在保存…');
+  try {
+    const response = await request(path, body);
+    accept(response.state || response, committed);
+    result(id, success(response));
+  } catch (e) {
+    result(id, e.message, true);
+  } finally {
+    busy = false;
+    $('refresh').disabled = refreshing;
+    syncStylePicker();
+    renderSettings();
+    schedule();
+  }
+}
+function exportHud(mode) {
+  const slugs = [...picked];
+  const verb = mode === 'replace' ? '已覆盖原状态栏，只显示' : data.hud.hasExistingStatusline ? '已追加' : '已创建状态栏，显示';
+  mutate('hud-result', 'api/hud', { mode, slugs }, 'hud', report => {
+    if (mode === 'off') return '已恢复原来的状态栏配置。';
+    return `${verb} ${report.written.length} 个账号 · ${report.written.map(a => a.label).join('、')}`;
+  });
+}
+let opening = false;
+async function openMagpie(path, label) {
+  if (opening) return;
+  opening = true;
+  result('action-result');
+  try { await request(path, {}); }
+  catch (error) { result('action-result', `无法打开${label} · ${error.message}`, true); }
+  finally { opening = false; }
+}
+function openPluginSettings() { return openMagpie('api/plugin-settings', '插件设置'); }
+function openQuotaPanel() { return openMagpie('api/magpie-panel', 'Magpie 额度面板'); }
+function reveal() {
+  clearTimeout(chromeTimer);
+  $('toolbar').hidden = false;
+  $('reveal').hidden = true;
+  $('reveal').setAttribute('aria-expanded', 'true');
+  fit();
+}
+function hideLater() {
+  clearTimeout(chromeTimer);
+  if (settingsPage || $('toolbar').hidden) return;
+  chromeTimer = setTimeout(() => {
+    chromeTimer = null;
+    if (settingsPage || (keyboardNavigation && $('toolbar').contains(document.activeElement))) return;
+    $('toolbar').hidden = true;
+    $('reveal').hidden = false;
+    $('reveal').setAttribute('aria-expanded', 'false');
+    fit();
+  }, 5000);
+}
+function fit() {
+  if (!bridge) return;
+  const height = Math.ceil(panel.getBoundingClientRect().height);
+  const style = currentStyle();
+  const widthChanged = data && fittedStyle !== style;
+  if (height === lastFit && !widthChanged) return;
+  const message = { op: 'fit', height, style, titleVisible: !$('toolbar').hidden };
+  if (widthChanged) {
+    message.width = style === 'compact' ? 300 : 340;
+    fittedStyle = style;
+  }
+  post(message);
+  lastFit = height;
+}
+async function closeWindow() {
+  if (!bridge) return;
+  try { await request('api/float/closed', {}); post({ op: 'close' }); }
+  catch (e) { readError = e.message; showConnection(); }
+}
+$('reveal').onclick = e => {
+  reveal();
+  if (e.detail === 0) $('refresh').focus();
+};
+$('reveal').addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) reveal();
+});
+$('style').onchange = e => {
+  const choice = e.target.value;
+  mutate('style-result', 'api/settings', { style: choice }, undefined, () => '已保存悬浮窗样式。');
+};
+$('open-quota').onclick = openQuotaPanel;
+$('cards').onclick = e => {
+  if (e.detail <= 1 && !e.target.closest('button') && !$('open-quota').hidden) openQuotaPanel();
+};
+$('settings').onclick = openPluginSettings;
+$('refresh').onclick = () => load(true);
+$('close').onclick = closeWindow;
+for (const kind of ['floating', 'hud']) {
+  $(`${kind}-pick`).onchange = e => changePick(kind, e.target);
+}
+$('all').onchange = () => { floating = $('all').checked ? null : data.accounts.map(a => a.slug); feedbackForEdit('floating'); };
+$('save-floating').onclick = () => mutate('floating-result', 'api/floating-selection', { slugs: floating, order: floatingOrder }, 'floating', () => '已保存悬浮窗的显示选择。');
+$('save-draft').onclick = () => mutate('hud-result', 'api/selection', { slugs: picked }, 'hud', () => '已保存账号草稿。');
+$('export').onclick = () => exportHud('statusline');
+$('export-replace').onclick = () => exportHud('replace');
+$('export-off').onclick = () => exportHud('off');
+$('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
+$('toggle-float').onclick = async () => {
+  if (busy || running === null) return;
+  clearTimeout(statusTimer);
+  ++statusVersion;
+  await mutate('window-result', 'api/float', { open: !running }, undefined, r => {
+    running = r.state.float.running;
+    return running ? '已打开悬浮窗。' : '已关闭悬浮窗。';
+  });
+  readWindowStatus();
+};
+// A drag consumes the click WebKit can dispatch on release.
+let dragOrigin = null, dragged = false;
+if (bridge) {
+  panel.addEventListener('pointerdown', e => {
+    dragged = false;
+    dragOrigin = e.button === 0 && !e.target.closest('button, input, label, select, a, #settings-view')
+      ? { x: e.clientX, y: e.clientY } : null;
+  });
+  panel.addEventListener('pointermove', e => {
+    if (!dragOrigin || !(e.buttons & 1)) return;
+    if (Math.hypot(e.clientX - dragOrigin.x, e.clientY - dragOrigin.y) < 4) return;
+    dragOrigin = null;
+    dragged = true;
+    if ($('toolbar').hidden) reveal();
+    post({ op: 'drag' });
+  });
+  panel.addEventListener('click', e => {
+    if (dragged) { e.preventDefault(); e.stopImmediatePropagation(); dragged = false; }
+  }, true);
+  for (const event of ['pointerup', 'pointercancel']) panel.addEventListener(event, () => { dragOrigin = null; });
+}
+let keyboardNavigation = false;
+if (!settingsPage) {
+  panel.addEventListener('pointerdown', () => { keyboardNavigation = false; });
+  panel.addEventListener('contextmenu', reveal);
+  panel.addEventListener('pointerenter', () => clearTimeout(chromeTimer));
+  panel.addEventListener('pointerleave', hideLater);
+  window.addEventListener('native-pointer', event => {
+    if (event.detail.inside) { clearTimeout(chromeTimer); chromeTimer = null; }
+    else if (!chromeTimer && !$('toolbar').hidden) {
+      keyboardNavigation = false;
+      hideLater();
+    }
+  });
+  panel.addEventListener('focusout', () => { if (!panel.matches(':hover')) hideLater(); });
+  document.addEventListener('keydown', e => {
+    keyboardNavigation = true;
+    if (e.key === 'Escape' && bridge) closeWindow();
+  });
+  new ResizeObserver(fit).observe(panel);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    load();
+    if (settingsPage) readWindowStatus();
+  } else {
+    clearTimeout(statusTimer);
+  }
+});
+async function syncPreferences() {
+  if (!document.hidden && !busy && !refreshing) {
+    try {
+      const preferences = await request('api/preferences');
+      if (data && preferences.revision !== data.preferencesRevision) await load();
+    } catch { /* The normal read cycle reports service connection errors. */ }
+  }
+  setTimeout(syncPreferences, 2000);
+}
+if (settingsPage) readWindowStatus();
+else if (bridge) syncPreferences();
+load();

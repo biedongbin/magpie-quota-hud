@@ -1,0 +1,295 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const sandbox = mkdtempSync(join(tmpdir(), 'qhud-svc-'));
+const env = {
+  HOME: sandbox,
+  XDG_CONFIG_HOME: join(sandbox, '.config'),
+  XDG_CACHE_HOME: join(sandbox, '.cache'),
+  CLAUDE_CONFIG_DIR: join(sandbox, '.claude'),
+};
+const claude = join(sandbox, '.claude');
+const hud = join(claude, 'hud');
+
+const quota = {
+  provider: 'codex', name: 'Codex', kind: 'subscription', plan: 'prolite', user: 'a@example.com',
+  windows: [{ name: '7 days', used: 42, remaining: 58, resetsAt: new Date(Date.now() + 79 * 3600_000).toISOString() }],
+  readAt: new Date().toISOString(),
+};
+const other = {
+  provider: 'zcode', name: 'ZCode', kind: 'subscription', user: 'ZCode',
+  windows: [{ name: 'Weekly', used: 18, remaining: 82 }],
+};
+
+let gatewayUnavailable = false;
+const api = createServer((req, res) => {
+  if (gatewayUnavailable) {
+    res.writeHead(503).end();
+    return;
+  }
+  res.setHeader('content-type', 'application/json');
+  if (req.url.startsWith('/v1/magpie/quotas')) {
+    res.end(JSON.stringify({ data: [quota, other], object: 'list' }));
+    return;
+  }
+  res.end(JSON.stringify({ name: 'magpie', version: '0.0.0-test' }));
+});
+await new Promise((r) => api.listen(0, '127.0.0.1', r));
+env.MAGPIE_ADDR = `127.0.0.1:${api.address().port}`;
+
+mkdirSync(join(hud, 'providers', 'glm-4'), { recursive: true });
+for (const filename of ['statusline.mjs', 'ref-usage-provider.mjs', 'source-readers.mjs', 'hud-runtime.mjs']) {
+  writeFileSync(join(hud, filename), '// integration fixture\n');
+}
+writeFileSync(join(hud, 'envs.json'), JSON.stringify({ _schemaVersion: 2, 'glm-4': { schemaVersion: 2, managedBy: 'quotanest' } }));
+writeFileSync(join(claude, 'settings.json'), JSON.stringify({ env: { ACCOUNT_ENVS: 'glm-4' } }, null, 2));
+
+const { createService } = await import('../server/service.mjs');
+const svc = await createService({ env, port: 0 }).start();
+const base = svc.url.replace(/\/$/, '');
+
+const get = async (path) => {
+  const res = await fetch(base + path);
+  return { status: res.status, body: await res.json() };
+};
+const post = async (path, body, headers = {}) => {
+  const res = await fetch(base + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+};
+
+test('the state carries the accounts and the HUD it found', async () => {
+  const { status, body } = await get('/api/state');
+  assert.equal(status, 200);
+  assert.equal(body.accounts.length, 2);
+  assert.equal(body.hud.installed, true);
+  assert.equal(body.magpie.error, '');
+  assert.equal(body.accounts[0].label, 'Codex');
+  assert.equal(body.accounts[0].windows[0].used_percentage, 42);
+  assert.equal(body.float.running, false);
+});
+
+test('the page itself is served', async () => {
+  const res = await fetch(base + '/');
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /额度/);
+  const css = await fetch(base + '/static/style.css');
+  assert.equal(css.status, 200);
+});
+
+test('a selection is kept and only live accounts are taken', async () => {
+  const { body } = await get('/api/state');
+  const slug = body.accounts[0].slug;
+  const r = await post('/api/selection', { slugs: [slug, 'mqp-nope-00000000'] });
+  assert.deepEqual(r.body.selection, [slug]);
+  const state = JSON.parse(readFileSync(join(sandbox, '.config', 'magpie', 'quota-hud', 'state.json'), 'utf8'));
+  assert.deepEqual(state.selection, [slug]);
+});
+
+test('the export writes the selected account and nothing else', async () => {
+  const { body } = await get('/api/state');
+  const slug = body.accounts[0].slug;
+  const r = await post('/api/hud', { mode: 'hud' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.written.length, 1);
+  assert.equal(r.body.written[0].slug, slug);
+  const envs = JSON.parse(readFileSync(join(hud, 'envs.json'), 'utf8'));
+  assert.deepEqual(Object.keys(envs).filter((k) => !k.startsWith('_')).sort(), ['glm-4', slug].sort());
+  const settings = JSON.parse(readFileSync(join(claude, 'settings.json'), 'utf8'));
+  assert.equal(settings.env.ACCOUNT_ENVS, 'glm-4,' + slug);
+  assert.ok(existsSync(join(hud, 'providers', slug, 'fetch.sh')));
+});
+
+test('an explicit empty draft removes formerly selected HUD entries', async () => {
+  await post('/api/selection', { slugs: [] });
+  const r = await post('/api/hud', { mode: 'hud' });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.written, []);
+  assert.equal(r.body.state.hud.mode, 'off');
+  assert.deepEqual(JSON.parse(readFileSync(join(claude, 'settings.json'))).env.ACCOUNT_ENVS, 'glm-4');
+});
+
+test('removing takes back the entries', async () => {
+  const { body: { accounts } } = await get('/api/state');
+  await post('/api/hud', { mode: 'hud', slugs: [accounts[0].slug] });
+  const r = await post('/api/hud', { mode: 'off' });
+  assert.equal(r.status, 200);
+  const envs = JSON.parse(readFileSync(join(hud, 'envs.json'), 'utf8'));
+  assert.deepEqual(Object.keys(envs).filter((k) => !k.startsWith('_')), ['glm-4']);
+  const settings = JSON.parse(readFileSync(join(claude, 'settings.json'), 'utf8'));
+  assert.equal(settings.env.ACCOUNT_ENVS, 'glm-4');
+});
+
+test('floating visibility persists independently of HUD choices', async () => {
+  const { body } = await get('/api/state');
+  const before = readFileSync(join(claude, 'settings.json'), 'utf8');
+  assert.equal(body.floatingSelection, null);
+  for (const choice of [[body.accounts[1].slug], [], null]) {
+    const reply = await post('/api/floating-selection', { slugs: choice });
+    assert.deepEqual(reply.body.floatingSelection, choice);
+    assert.deepEqual((await get('/api/state')).body.selection, body.selection);
+  }
+  assert.equal(readFileSync(join(claude, 'settings.json'), 'utf8'), before);
+});
+
+test('floating and HUD ordering persist independently and explicit export preserves the chosen order', async () => {
+  const { body } = await get('/api/state');
+  const ids = body.accounts.map(a => a.slug);
+  const reversed = [...ids].reverse();
+  const before = readFileSync(join(claude, 'settings.json'), 'utf8');
+  assert.equal((await post('/api/floating-selection', { slugs: null, order: reversed })).status, 200);
+  assert.equal((await post('/api/selection', { slugs: ids })).status, 200);
+  let state = (await get('/api/state')).body;
+  assert.deepEqual(state.floatingOrder, reversed);
+  assert.deepEqual(state.selection, ids);
+  assert.equal(readFileSync(join(claude, 'settings.json'), 'utf8'), before);
+  const report = await post('/api/hud', { mode: 'hud', slugs: reversed });
+  assert.equal(report.status, 200);
+  assert.deepEqual(report.body.written.map(a => a.slug), reversed);
+  assert.deepEqual(report.body.state.hud.selected, reversed);
+  assert.equal(JSON.parse(readFileSync(join(claude, 'settings.json'))).env.ACCOUNT_ENVS, ['glm-4', ...reversed].join(','));
+  await post('/api/hud', { mode: 'off' });
+});
+
+test('disabling a login invalidates a warm list and saved drafts without changing Claude', async () => {
+  const { body: initial } = await get('/api/state');
+  const selected = initial.accounts.map(a => a.slug);
+  await post('/api/selection', { slugs: selected });
+  await post('/api/floating-selection', { slugs: selected, order: selected });
+  const before = readFileSync(join(claude, 'settings.json'), 'utf8');
+  const dir = join(env.XDG_CACHE_HOME, 'magpie');
+  mkdirSync(dir, { recursive: true });
+  const setLogin = on => writeFileSync(join(dir, 'providers-state.json'), JSON.stringify({
+    version: 'test', providers: { providers: [{ id: 'codex', account: { logins: [{user: quota.user, on}] } }] },
+  }));
+  setLogin(false);
+  const disabled = (await get('/api/state')).body;
+  assert.notEqual(disabled.accountsRevision, initial.accountsRevision);
+  assert.deepEqual(disabled.accounts.map(a => a.provider), ['zcode']);
+  for (const field of ['selection', 'floatingSelection', 'floatingOrder']) assert.deepEqual(disabled[field], [selected[1]]);
+  assert.equal((await post('/api/hud', {mode:'replace', slugs:selected})).status, 400);
+  assert.equal(readFileSync(join(claude, 'settings.json'), 'utf8'), before);
+  setLogin(true);
+  assert.deepEqual((await get('/api/state')).body.accounts.map(a => a.slug), selected);
+});
+
+test('malformed export and missing accounts leave all prior settings in place', async () => {
+  const before = readFileSync(join(claude, 'settings.json'), 'utf8');
+  for (const args of [{ mode: 'typo' }, { mode: 'hud', slugs: null }, { mode: 'hud', slugs: ['mqp-deleted-account'] }]) {
+    assert.equal((await post('/api/hud', args)).status, 400);
+    assert.equal(readFileSync(join(claude, 'settings.json'), 'utf8'), before);
+  }
+});
+
+test('sandboxed control page uses a per-process capability instead of Magpie options', async () => {
+  const html = await fetch(base + '/launcher');
+  assert.equal(html.status, 200);
+  assert.equal(html.headers.get('x-frame-options'), null);
+  const text = await html.text();
+  assert.match(text, /关闭悬浮窗/);
+  const token = /name="quota-control" content="([a-f0-9]{64})"/.exec(text)[1];
+  const code = await (await fetch(base + '/control.js')).text();
+  assert.ok(!code.includes(token));
+  assert.equal((await fetch(base + '/control/state', { headers:{origin:'null'} })).status,403);
+  const r = await fetch(base + '/control/state', { headers:{origin:'null','x-quota-control':token} });
+  assert.equal(r.status,200);
+  assert.equal(r.headers.get('access-control-allow-origin'),'null');
+  assert.equal((await r.json()).running,false);
+  assert.equal((await post('/api/settings', {style:'card'}, {origin:'null'})).status,403);
+  const config = await fetch(base + '/settings');
+  assert.equal(config.headers.get('x-frame-options'),null);
+  const configToken = /name="quota-control" content="([a-f0-9]{64})"/.exec(await config.text())[1];
+  const settingsResponse = await post('/api/settings', {style:'list'}, {origin:'null','x-quota-control':configToken});
+  assert.equal(settingsResponse.status,200);
+  assert.equal(settingsResponse.body.settings.style,'list');
+  await post('/api/settings', {style:'card'});
+});
+
+test('a request from another site is refused', async () => {
+  const r = await post('/api/hud', { mode: 'off' }, { origin: 'https://evil.example' });
+  assert.equal(r.status, 403);
+});
+
+test('four floating layouts round trip while other preferences are retained', async () => {
+  assert.equal((await get('/api/state')).body.settings.style, 'card');
+  for (const style of ['glass', 'compact', 'list', 'card']) {
+    const r = await post('/api/settings', { style });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.settings.style, style);
+    assert.equal((await get('/api/preferences')).body.revision, r.body.preferencesRevision);
+    const saved = JSON.parse(readFileSync(join(sandbox, '.config/magpie/quota-hud/state.json')));
+    assert.equal(saved.style, style);
+    assert.equal(r.body.settings.refreshSeconds, 60);
+  }
+  assert.equal((await post('/api/settings', { style: 'bogus' })).status, 400);
+  assert.equal((await get('/api/state')).body.settings.style, 'card');
+});
+
+test('the refresh interval is kept within bounds', async () => {
+  const ok = await post('/api/settings', { refreshSeconds: 120 });
+  assert.equal(ok.body.settings.refreshSeconds, 120);
+  const bad = await post('/api/settings', { refreshSeconds: 1 });
+  assert.equal(bad.body.settings.refreshSeconds, 120);
+});
+
+test('the floating window says whether this computer can draw it', async () => {
+  // the panel itself is started by a press, not by a test: opening it
+  // here would put a window on the reader's screen
+  const { body } = await get('/api/state');
+  assert.equal(body.float.supported, process.platform === 'darwin');
+  const closed = await post('/api/float/closed', {});
+  assert.equal(closed.status, 200);
+  if (process.platform !== 'darwin') {
+    const r = await post('/api/float', { open: true });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /macOS/);
+  }
+});
+
+test('a read of magpie that fails is said, not thrown', async () => {
+  const down = createService({ env: { ...env, MAGPIE_ADDR: '127.0.0.1:1' }, port: 0 });
+  await down.start();
+  const res = await fetch(down.url.replace(/\/$/, '') + '/api/state');
+  const body = await res.json();
+  assert.equal(res.status, 200);
+  assert.deepEqual(body.accounts, []);
+  assert.ok(body.magpie.error);
+  await down.stop();
+});
+
+test('offline after host restart retains last known readings with their original time', async () => {
+  // 0.2.0 cached counted windows and wallet rows in display form. An offline
+  // upgrade must show the same allowances as a new read from Magpie.
+  const cache = join(sandbox, '.config/magpie/quota-hud/readings.json');
+  const old = JSON.parse(readFileSync(cache, 'utf8'));
+  old.accounts[0].windows.push({ label: 'Image generation', text: 'Unknown' });
+  old.accounts[1].windows = [{ label: 'Month', amount: 19.8, limit: 60, unit: 'USD' }];
+  old.accounts.push({ ...old.accounts[1], kind: 'balance', balance: '$0.00', windows: [] });
+  writeFileSync(cache, JSON.stringify(old));
+  gatewayUnavailable = true;
+  const restarted = await createService({ env, port: 0 }).start();
+  try {
+    const state = await (await fetch(new URL('api/state', restarted.url))).json();
+    assert.ok(state.magpie.error);
+    assert.equal(state.accounts.length, 2);
+    assert.ok(state.accounts.every(a => a.stale));
+    assert.equal(state.accounts[0].windows.length, 1);
+    assert.equal(Math.round(state.accounts[1].windows[0].used_percentage), 33);
+    assert.equal(state.accounts[0].readAt, quota.readAt);
+  } finally {
+    gatewayUnavailable = false;
+    await restarted.stop();
+  }
+});
+
+test.after(async () => {
+  await svc.stop();
+  await new Promise((r) => api.close(r));
+});

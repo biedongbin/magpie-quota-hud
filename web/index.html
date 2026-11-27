@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>额度速览 · Magpie</title>
+  <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+  <div id="panel" class="panel" data-style="card">
+    <button id="reveal" type="button" aria-controls="toolbar" aria-expanded="false" aria-label="显示工具栏" title="显示工具栏" hidden></button>
+    <header id="toolbar" hidden>
+      <div class="toolbar-inner">
+        <div id="drag" class="brand"><i aria-hidden="true"></i><h1>额度速览</h1><span class="hint" id="refresh-state"></span></div>
+        <button id="refresh" class="icon" title="向 Magpie 请求刷新额度" aria-label="刷新额度"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 7a6.5 6.5 0 1 0 .2 5M16 3v4h-4"/></svg></button>
+        <button id="settings" class="icon" title="打开 Magpie 插件设置" aria-label="打开 Magpie 插件设置"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 3 .5-1h3L12 3l1.5.9 1.2-.1 1.5 2.6-.7 1 .1 1.7.8.9-1.5 2.6-1.2-.1L12 14l-.5 1h-3L8 14l-1.5-.9-1.2.1L3.8 10.6l.7-1-.1-1.7-.8-.9 1.5-2.6 1.2.1Z" transform="translate(0 1.5)"/><circle cx="10" cy="10" r="2.5"/></svg></button>
+        <button id="close" class="icon" title="关闭悬浮窗" aria-label="关闭悬浮窗" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+      </div>
+    </header>
+    <p id="action-result" class="result" role="alert"></p>
+    <p id="connection" class="connection" role="status" hidden></p>
+    <main id="overview" aria-label="账号额度" hidden>
+      <button id="open-quota" class="sr-only" hidden>打开 Magpie 额度面板</button>
+      <div id="cards"><p class="empty">正在读取额度…</p></div>
+    </main>
+    <main id="settings-view" aria-label="额度悬浮窗设置" hidden>
+      <h1>额度悬浮窗设置</h1>
+      <fieldset id="settings-controls" disabled>
+        <section class="group" aria-labelledby="floating-title">
+          <h2 id="floating-title">悬浮窗</h2>
+          <div id="window-actions" class="option"><span id="float-note" role="status">正在读取窗口状态…</span><button id="toggle-float" class="secondary" disabled>打开悬浮窗</button></div>
+          <p id="window-result" class="result" role="status"></p>
+          <div class="option"><label for="style">显示样式</label><select id="style"><option value="card">卡片</option><option value="glass">玻璃</option><option value="compact">紧凑</option><option value="list">列表</option></select></div>
+          <p id="style-result" class="result" role="status"></p>
+          <div class="option"><label for="every">读取额度间隔</label><select id="every"><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
+          <p id="option-result" class="result" role="status"></p>
+          <h3 id="accounts-title">显示的账号</h3>
+          <label class="automatic"><input id="all" type="checkbox">自动显示全部账号</label>
+          <ul class="pick" id="floating-pick" aria-labelledby="accounts-title"></ul>
+          <div class="actions"><button class="primary" id="save-floating">保存显示选择</button><span class="hint" id="floating-count"></span></div>
+          <p id="floating-result" class="result" role="status"></p>
+        </section>
+        <section class="group" aria-labelledby="hud-title">
+          <div class="section-head"><h2 id="hud-title">Claude Code 状态栏</h2><span id="hud-state" class="hint"></span></div>
+          <h3 id="export-accounts">显示的账号</h3>
+          <p class="note">勾选要在 Claude Code 底部显示的账号，用 ↑ ↓ 调整顺序。</p>
+          <ul class="pick" id="hud-pick" aria-labelledby="export-accounts"></ul>
+          <div class="actions"><button class="secondary" id="save-draft">保存账号草稿</button><span class="hint" id="draft-count"></span></div>
+          <h3>应用到 Claude Code 状态栏</h3>
+          <p class="note" id="hud-note"></p>
+          <div class="actions"><button class="primary" id="export">追加到现有状态栏</button><button class="secondary" id="export-replace">覆盖现有状态栏</button><button class="secondary" id="export-off">恢复原状态栏</button></div>
+          <p id="hud-result" class="result" role="status"></p>
+        </section>
+      </fieldset>
+    </main>
+    <div id="announce" class="sr-only" role="status"></div>
+  </div>
+  <script src="static/app.js"></script>
+</body>
+</html>
