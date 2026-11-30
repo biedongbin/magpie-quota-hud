@@ -83,7 +83,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
   const accountRevision = () => accountStatusRevision(env);
   let sourcePort = magpiePort(env);
   let snapshot = { at: 0, accounts: cachedReadings(env, sourcePort), error: '' };
-  let pendingRead, pendingRefresh, watchdog, exporting = false;
+  let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0;
   async function fetchAccounts(fresh) {
     const port = magpiePort(env);
     const revision = accountRevision();
@@ -129,8 +129,39 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       if (rows.length) writeReadingsCache(hudDir(env), rows, hud.selected);
     } catch { /* a cache is an optimization, never a reason to fail a poll */ }
   }
+  // A reading can only be as new as magpie's own vendor poll. When it falls
+  // behind the user's interval, ask magpie to poll now instead of showing the
+  // same numbers for hours. The vendor call is throttled: one attempt a minute
+  // at most, and none at all while a previous refresh is still running.
+  async function maintain(now = Date.now()) {
+    const state = loadState(env);
+    const interval = Number(state.autoRefreshSeconds);
+    if (!Number.isInteger(interval) || interval <= 0) return { refreshed: false, reason: 'off' };
+    if (pendingRefresh || exporting) return { refreshed: false, reason: 'busy' };
+    if (now - lastAutoAt < 60_000) return { refreshed: false, reason: 'cooldown' };
+    const active = ['statusline', 'replace', 'hud'].includes((() => {
+      try { return hudStatus({ env }).mode; } catch { return 'off'; }
+    })()) || float.status(env).running;
+    if (!active) return { refreshed: false, reason: 'idle' };
+    try {
+      const current = await accounts({});
+      publishReadings(current.raw);
+      if (current.error) return { refreshed: false, reason: 'error' };
+      const newest = current.accounts.reduce((latest, a) => {
+        const at = Date.parse(a.readAt);
+        return Number.isFinite(at) ? Math.max(latest, at) : latest;
+      }, 0);
+      if (newest && now - newest < interval * 1000) return { refreshed: false, reason: 'fresh' };
+      lastAutoAt = now;
+      const refreshed = await accounts({ fresh: true });
+      publishReadings(refreshed.raw);
+      return { refreshed: true, error: refreshed.error };
+    } catch (e) {
+      return { refreshed: false, reason: String(e.message || e) };
+    }
+  }
   function preferencesRevision(state, accountsRevision) {
-    return JSON.stringify([state.style, state.refreshSeconds, state.floatingSelection, state.floatingOrder || [], accountsRevision]);
+    return JSON.stringify([state.style, state.refreshSeconds, state.autoRefreshSeconds, state.floatingSelection, state.floatingOrder || [], accountsRevision]);
   }
   async function payload(fresh = false) {
     const q = await accounts({ fresh });
@@ -146,7 +177,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: { ...float.status(env), open: state.float.open }, settings: { refreshSeconds: state.refreshSeconds, style: state.style },
+      float: { ...float.status(env), open: state.float.open }, settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
       platform: process.platform, mac: isMac,
     };
   }
@@ -252,6 +283,8 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         }
         const seconds = body.refreshSeconds;
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;
+        const auto = body.autoRefreshSeconds;
+        if (auto === 0 || (Number.isInteger(auto) && auto >= 60 && auto <= 3600)) patch.autoRefreshSeconds = auto;
         if (Object.keys(patch).length) saveState(patch, env);
         break;
       }
@@ -270,7 +303,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     } catch (e) { console.error('[quota-hud] 恢复悬浮窗失败', e.message); }
   }
   const service = {
-    server, port, url: `http://127.0.0.1:${port}/`, accounts,
+    server, port, url: `http://127.0.0.1:${port}/`, accounts, maintain,
     async start({ waitMs = 45_000 } = {}) {
       const until = Date.now() + waitMs;
       for (;;) {
@@ -291,10 +324,13 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       restore();
       watchdog = setInterval(restore, 30_000);
       watchdog.unref?.();
+      autoTimer = setInterval(() => { maintain().catch(() => {}); }, 30_000);
+      autoTimer.unref?.();
       return service;
     },
     async stop() {
       clearInterval(watchdog);
+      clearInterval(autoTimer);
       await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
     },
   };

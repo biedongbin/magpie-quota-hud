@@ -26,14 +26,18 @@ const other = {
 };
 
 let gatewayUnavailable = false;
+let quotaAgeMs = 0;
+let refreshPosts = 0;
 const api = createServer((req, res) => {
   if (gatewayUnavailable) {
     res.writeHead(503).end();
     return;
   }
   res.setHeader('content-type', 'application/json');
+  if (req.url.startsWith('/v1/magpie/quotas/refresh')) refreshPosts += 1;
   if (req.url.startsWith('/v1/magpie/quotas')) {
-    res.end(JSON.stringify({ data: [quota, other], object: 'list' }));
+    const stale = quotaAgeMs ? { readAt: new Date(Date.now() - quotaAgeMs).toISOString() } : {};
+    res.end(JSON.stringify({ data: [{ ...quota, ...stale }, { ...other, ...stale }], object: 'list' }));
     return;
   }
   res.end(JSON.stringify({ name: 'magpie', version: '0.0.0-test' }));
@@ -300,6 +304,39 @@ test('offline after host restart retains last known readings with their original
   } finally {
     gatewayUnavailable = false;
     await restarted.stop();
+  }
+});
+
+test('fresh readings are left alone, stale ones ask magpie to poll, throttled and switchable', async () => {
+  const { body } = await get('/api/state');
+  const ids = body.accounts.map(a => a.slug);
+  assert.equal((await post('/api/hud', { mode: 'statusline', slugs: ids })).status, 200);
+  try {
+    // Fresh readings need no vendor call at all.
+    const before = refreshPosts;
+    assert.deepEqual(await svc.maintain(), { refreshed: false, reason: 'fresh' });
+    assert.equal(refreshPosts, before);
+
+    quotaAgeMs = 3600_000;
+    await get('/api/state');
+    // The service keeps a two-second warm snapshot between polls.
+    await new Promise(r => setTimeout(r, 2100));
+    await get('/api/state');
+    const first = await svc.maintain(Date.now() + 120_000);
+    assert.equal(first.refreshed, true);
+    assert.equal(refreshPosts, before + 1);
+    assert.deepEqual(await svc.maintain(Date.now() + 150_000), { refreshed: false, reason: 'cooldown' });
+
+    assert.equal((await post('/api/settings', { autoRefreshSeconds: 0 })).status, 200);
+    assert.equal((await get('/api/state')).body.settings.autoRefreshSeconds, 0);
+    assert.equal((await svc.maintain(Date.now() + 300_000)).reason, 'off');
+
+    assert.equal((await post('/api/settings', { autoRefreshSeconds: 300 })).status, 200);
+    assert.equal((await post('/api/settings', { autoRefreshSeconds: 30 })).status, 200);
+    assert.equal((await get('/api/state')).body.settings.autoRefreshSeconds, 300, 'an out-of-range interval is ignored');
+  } finally {
+    quotaAgeMs = 0;
+    await post('/api/hud', { mode: 'off' });
   }
 });
 

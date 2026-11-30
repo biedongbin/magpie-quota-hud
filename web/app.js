@@ -288,6 +288,10 @@ function renderSettings() {
   if (![...$('every').options].some(o => o.value === seconds)) $('every').add(new Option(`${seconds} 秒`, seconds));
   $('every').value = seconds;
   $('every').disabled = busy;
+  const auto = String(data.settings.autoRefreshSeconds ?? 300);
+  if (![...$('auto').options].some(o => o.value === auto)) $('auto').add(new Option(`${auto} 秒`, auto));
+  $('auto').value = auto;
+  $('auto').disabled = busy;
   renderWindowStatus();
 }
 function renderWindowStatus() {
@@ -493,6 +497,7 @@ $('export').onclick = () => exportHud('statusline');
 $('export-replace').onclick = () => exportHud('replace');
 $('export-off').onclick = () => exportHud('off');
 $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
+$('auto').onchange = () => mutate('option-result', 'api/settings', { autoRefreshSeconds: Number($('auto').value) }, undefined, () => Number($('auto').value) ? '已开启自动刷新。' : '已关闭自动刷新。');
 $('toggle-float').onclick = async () => {
   if (busy || running === null) return;
   clearTimeout(statusTimer);

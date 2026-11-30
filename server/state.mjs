@@ -19,6 +19,7 @@ const defaults = {
   floatingSelection: null, // null follows every account, [] hides all accounts
   hudMode: 'off',     // off | hud | statusline
   refreshSeconds: 60, // how often the window re-reads magpie
+  autoRefreshSeconds: 300, // ask magpie to query the vendors when a reading is older than this (0 = never)
   command: '',        // the last command a page asked for: open | close
   lastCommandAt: 0,   // and when, so a replay of the same options is ignored
   float: { open: false, pid: 0 },
