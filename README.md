@@ -1,18 +1,18 @@
 <h1 align="center">Magpie Quota HUD</h1>
 <p align="center">Keep your AI quota windows visible on macOS — on your desktop and in Claude Code.</p>
-<p align="center"><strong>0.5.2</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><strong>0.5.3</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
 
 [![Magpie Quota HUD demo poster](docs/videos/magpie-quota-hud-en.jpg)](docs/videos/magpie-quota-hud-en.mp4)
 
 **[Watch / download the English demo](docs/videos/magpie-quota-hud-en.mp4)** · [中文演示](docs/videos/magpie-quota-hud-zh-CN.mp4)
 
-The videos show version 0.5.0; since 0.5.1, replacement preserves non-quota HUD output. The status line reads the gateway with a 1.1-second budget, runs alongside the original command, and falls back to its most recent successful read — not the export-time snapshot — when the gateway is unreachable. The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](docs/video-source/README.md).
+The videos show version 0.5.0; since 0.5.1, replacement preserves non-quota HUD output. The status line reads the gateway with a 1.1-second budget, runs alongside the original command, and falls back to its most recent successful read — not the export-time snapshot — when the gateway is unreachable. The plugin service republishes that last-good read on every poll, so a successful refresh is never forgotten. The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](docs/video-source/README.md).
 
 Magpie Quota HUD turns the quota readings already held by your local Magpie gateway into a floating overview and an optional Claude Code status line. Choose the accounts you want, arrange their order, and keep every supported usage window in view.
 
 **The current interface is in Simplified Chinese.** This English guide includes the Chinese labels you will see in the app.
 
-## What you get in 0.5.2
+## What you get in 0.5.3
 
 | Feature | Behavior |
 | --- | --- |

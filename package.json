@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "A floating quota window for magpie, and selected accounts written into Claude Code's HUD",
   "type": "module",
   "main": "index.js",

@@ -64,7 +64,7 @@ function runNode(file, childEnv, input = '{}') {
     child.stdin.end(input);
   });
 }
-const { describeAll } = await import('../server/quotas.mjs');
+const { describeAll, writeReadingsCache } = await import('../server/quotas.mjs');
 const cacheFile = join(hud, '.magpie-statusline-cache.json');
 const clearCache = () => rmSync(cacheFile, { force: true });
 
@@ -264,6 +264,30 @@ test('the cache holds only the exported accounts', async () => {
     assert.deepEqual(cached.data.map(q => q.provider), ['zcode']);
     assert.equal((readFileSync(join(hud, '.magpie-statusline-cache.json'), 'utf8').match(/outsider/g) || []).length, 0);
   } finally { data = [quota]; removeHud({ env }); }
+});
+
+test('a cache published by the service keeps the raw gateway shape the renderer matches', async () => {
+  const peer = { ...quota, provider: 'clinepass', name: 'ClinePass', user: 'cp', windows: [{ name: 'Monthly', used: 54 }] };
+  const stale = [
+    { ...quota, readAt: new Date(Date.now() - 7 * 3600_000).toISOString() },
+    { ...peer, readAt: new Date(Date.now() - 7 * 3600_000).toISOString() },
+  ];
+  exportHud({ accounts: describeAll(stale), mode: 'replace', env });
+  try {
+    const fresh = [
+      { ...quota, windows: [{ name: 'Weekly', used: 27 }], readAt: new Date().toISOString() },
+      { ...peer, readAt: new Date().toISOString() },
+    ];
+    const slugs = describeAll([quota, peer]).map(a => a.slug);
+    assert.equal(writeReadingsCache(hud, fresh, slugs), true);
+    const plain = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env, MAGPIE_ADDR: '127.0.0.1:1' })).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(plain, /ZCode/);
+    assert.match(plain, /27%/);
+    assert.match(plain, /ClinePass/);
+    assert.match(plain, /54%/);
+    assert.match(plain, /离线/);
+    assert.doesNotMatch(plain, /7小时前/);
+  } finally { removeHud({ env }); }
 });
 
 test.after(() => new Promise((r) => api.close(r)));

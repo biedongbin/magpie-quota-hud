@@ -8,9 +8,9 @@ import { magpieUI } from './magpie-ui.mjs';
 import * as float from './float.mjs';
 import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
-import { accountStatusRevision, describeAll, enabledQuotaRows } from './quotas.mjs';
+import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
-import { isMac } from './paths.mjs';
+import { hudDir, isMac } from './paths.mjs';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const assets = new Map([
@@ -98,7 +98,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         try { storeReadings(env, port, rows); }
         catch (error) { console.error('[quota-hud] 保存离线读数失败', error.message); }
       }
-      snapshot = { at: Date.now(), revision, accounts: rows, error: '' };
+      snapshot = { at: Date.now(), revision, raw, accounts: rows, error: '' };
     } catch (e) {
       snapshot = { ...snapshot, at: Date.now(), revision, error: String(e.message || e), accounts: enabledQuotaRows(snapshot.accounts, env).map(a => ({ ...a, stale: true, freshness: 'stale' })) };
     }
@@ -115,11 +115,26 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     pendingRead = fetchAccounts(false).finally(() => { pendingRead = null; });
     return pendingRead;
   }
+  // The status line is short-lived and may miss the gateway; every successful
+  // poll here publishes the same last-good read it would have written itself.
+  function publishReadings(raw) {
+    try {
+      if (!Array.isArray(raw) || !raw.length) return;
+      const hud = hudStatus({ env });
+      if (!['statusline', 'replace'].includes(hud.mode) || !hud.selected?.length) return;
+      const wanted = new Set(hud.selected);
+      // The renderer matches raw gateway rows, so the cache keeps the same shape
+      // rather than this service's normalized view.
+      const rows = raw.filter(row => wanted.has(slugFor(row)));
+      if (rows.length) writeReadingsCache(hudDir(env), rows, hud.selected);
+    } catch { /* a cache is an optimization, never a reason to fail a poll */ }
+  }
   function preferencesRevision(state, accountsRevision) {
     return JSON.stringify([state.style, state.refreshSeconds, state.floatingSelection, state.floatingOrder || [], accountsRevision]);
   }
   async function payload(fresh = false) {
     const q = await accounts({ fresh });
+    if (!q.error) publishReadings(q.raw);
     const state = loadState(env);
     const visible = new Set(q.accounts.map(a => a.slug));
     const visibleOnly = list => list.filter(slug => visible.has(slug));

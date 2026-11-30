@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Claude Code supplies its session JSON on stdin. Run its previous status
-// command and read Magpie's kept snapshot concurrently. Only the export
-// writes state; rendering offline reads the selected export-time snapshots.
+// command and read Magpie's kept snapshot concurrently. A successful read is
+// published as the last-good cache, so a later miss shows a recent reading
+// instead of the export-time snapshot.
 import { spawn } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { allowanceWindows, clean, describe, enabledQuotaRows, matchQuota } from './.magpie-quotas.mjs';
+import { allowanceWindows, clean, describe, enabledQuotaRows, matchQuota, readReadingsCache, writeReadingsCache } from './.magpie-quotas.mjs';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 let state;
@@ -67,13 +68,12 @@ async function previous() {
   });
 }
 
-// Magpie answers kept readings from its own cache, but that read is a real
-// HTTP round trip: measured at ~0.5s here. A 300ms budget always timed out and
-// dropped to the export-time snapshot, which then looked hours old. The read
-// still runs in parallel with the previous command (bounded at 1.2s), so this
-// budget does not add latency to the status line.
+// The read is usually a few milliseconds but can pass 300ms while Magpie is
+// busy, and one miss used to fall straight back to the export-time snapshot.
+// It runs in parallel with the previous command (bounded at 1.2s), so this
+// budget costs no extra latency.
 const gatewayMs = 1100;
-const cachePath = join(dir, '.magpie-statusline-cache.json');
+const slugs = accounts.map(a => a.slug);
 
 async function kept() {
   if (!accounts.length) return null;
@@ -89,28 +89,13 @@ async function kept() {
   } catch { return null; }
 }
 
-// The last successful read is the honest offline fallback: only the export-time
-// snapshot is older than that. Cached rows are limited to the exported accounts
-// and are discarded when the export's selection changes.
-function cachedReadings() {
-  try {
-    const body = JSON.parse(readFileSync(cachePath, 'utf8'));
-    if (!Array.isArray(body?.data) || !Array.isArray(body?.slugs)) return null;
-    const expected = accounts.map(a => a.slug).sort().join(',');
-    if (body.slugs.slice().sort().join(',') !== expected) return null;
-    return body.data.length || !accounts.length ? body.data : null;
-  } catch { return null; }
+// Only the exported accounts are kept, so another account's readings can never
+// leak into this user's status line.
+function remember(data) {
+  writeReadingsCache(dir, data.filter(q => accounts.some(a => matchQuota(a, [q]))), slugs);
 }
 
-function remember(data) {
-  try {
-    const rows = data.filter(q => accounts.some(a => matchQuota(a, [q])));
-    const slugs = accounts.map(a => a.slug).sort();
-    const tmp = `${cachePath}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ at: new Date().toISOString(), slugs, data: rows }), { mode: 0o600 });
-    renameSync(tmp, cachePath);
-  } catch { /* a cache is an optimization, never a reason to fail the line */ }
-}
+const cachedReadings = () => readReadingsCache(dir, slugs);
 
 const percent = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
 const standalone = state.mode === 'replace' || (!state.previous && state.mode === 'statusline');

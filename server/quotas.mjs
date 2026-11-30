@@ -1,7 +1,7 @@
 // The public fields of Magpie's Quota and QuotaSpan gateway contracts.
 // This module is also copied beside both exported HUD runtimes.
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -157,6 +157,32 @@ export function enabledQuotaRows(rows, env = process.env) {
     // Masked key identities come only from Magpie's public view.
     return Boolean(p && statusMemo.get(config).time > viewTime) || ui?.keys.get(user) !== true;
   });
+}
+
+// The status line is a short-lived process, so its own successful reads would
+// otherwise be forgotten the moment it exits. Both it and the long-lived
+// service publish their last good read here; the file is only accepted for the
+// exact account selection that produced it.
+export const readingsCacheName = '.magpie-statusline-cache.json';
+
+export function readReadingsCache(dir, slugs) {
+  try {
+    const body = JSON.parse(readFileSync(join(dir, readingsCacheName), 'utf8'));
+    if (!Array.isArray(body?.data) || !Array.isArray(body?.slugs)) return null;
+    const expected = slugs.map(String).sort().join(',');
+    if (body.slugs.slice().sort().join(',') !== expected) return null;
+    return body.data;
+  } catch { return null; }
+}
+
+export function writeReadingsCache(dir, rows, slugs) {
+  try {
+    const name = String(process.pid) + '-' + Math.random().toString(36).slice(2, 8);
+    const tmp = join(dir, `.${name}.cache.tmp`);
+    writeFileSync(tmp, JSON.stringify({ at: new Date().toISOString(), slugs: slugs.map(String).sort(), data: rows }), { mode: 0o600 });
+    renameSync(tmp, join(dir, readingsCacheName));
+    return true;
+  } catch { return false; }
 }
 
 export const slugPrefix = 'mqp-';

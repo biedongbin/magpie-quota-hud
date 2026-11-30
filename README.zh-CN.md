@@ -1,18 +1,18 @@
 <h1 align="center">Magpie 额度悬浮窗</h1>
 <p align="center">让 AI 额度常驻眼前——在 macOS 桌面与 Claude Code 底部查看各个用量周期。</p>
-<p align="center"><strong>0.5.2</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
+<p align="center"><strong>0.5.3</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
 
 [![Magpie 额度悬浮窗中文演示封面](docs/videos/magpie-quota-hud-zh-CN.jpg)](docs/videos/magpie-quota-hud-zh-CN.mp4)
 
 **[观看 / 下载中文演示](docs/videos/magpie-quota-hud-zh-CN.mp4)** · [English demo](docs/videos/magpie-quota-hud-en.mp4)
 
-视频展示 0.5.0；0.5.1 起替换操作会保留原 HUD 的非额度内容。状态栏用 1.1 秒预算读取网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照。演示使用隔离的虚构账号采集真实插件界面，再制作无声截图动效。中英文版本分别配有对应语言字幕，展示当前中文界面。[制作源文件与验证记录](docs/video-source/README.md)。
+视频展示 0.5.0；0.5.1 起替换操作会保留原 HUD 的非额度内容。状态栏用 1.1 秒预算读取网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照；插件服务每次轮询成功也会刷新这份缓存，因此成功刷新的读数不会被丢掉。演示使用隔离的虚构账号采集真实插件界面，再制作无声截图动效。中英文版本分别配有对应语言字幕，展示当前中文界面。[制作源文件与验证记录](docs/video-source/README.md)。
 
 Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其呈现在桌面悬浮窗与可选的 Claude Code 状态栏中。选择需要关注的账号、调整顺序，就能随时看到各个受支持周期的已用百分比。
 
 **当前界面为简体中文。** 英文 README 提供英文使用说明，并保留实际界面中的中文按钮名称。
 
-## 0.5.2 提供什么
+## 0.5.3 提供什么
 
 | 功能 | 实际行为 |
 | --- | --- |

@@ -180,6 +180,20 @@ test('disabling a login invalidates a warm list and saved drafts without changin
   assert.deepEqual((await get('/api/state')).body.accounts.map(a => a.slug), selected);
 });
 
+test('successful polls publish the last-good readings the status line falls back to', async () => {
+  const { body } = await get('/api/state');
+  const ids = body.accounts.map(a => a.slug);
+  const written = await post('/api/hud', { mode: 'statusline', slugs: ids });
+  assert.equal(written.status, 200);
+  await get('/api/state');
+  const cache = JSON.parse(readFileSync(join(hud, '.magpie-statusline-cache.json'), 'utf8'));
+  assert.deepEqual(cache.slugs.slice().sort(), ids.slice().sort());
+  assert.deepEqual(cache.data.map(q => q.provider).sort(), body.accounts.map(a => a.provider).sort());
+  const age = Date.now() - Date.parse(cache.at);
+  assert.ok(age >= 0 && age < 10_000, 'the published read is current');
+  await post('/api/hud', { mode: 'off' });
+});
+
 test('malformed export and missing accounts leave all prior settings in place', async () => {
   const before = readFileSync(join(claude, 'settings.json'), 'utf8');
   for (const args of [{ mode: 'typo' }, { mode: 'hud', slugs: null }, { mode: 'hud', slugs: ['mqp-deleted-account'] }]) {
