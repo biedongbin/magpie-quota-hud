@@ -351,11 +351,11 @@ function assetsFor(account) {
   ];
 }
 
-function wrapperAssets(accounts, previousCommand, env) {
+function wrapperAssets(accounts, previousCommand, env, mode) {
   return [
     [wrapperName, fs.readFileSync(join(here, 'hud-statusline.mjs')), 0o644],
     [sharedModule, fs.readFileSync(join(here, 'quotas.mjs')), 0o644],
-    [wrapperState, json({ previous: previousCommand, port: magpiePort(env), accounts: accounts.map((a) => ({
+    [wrapperState, json({ mode, previous: previousCommand, port: magpiePort(env), accounts: accounts.map((a) => ({
       slug: a.slug, label: a.label, ...identity(a),
       snapshot: { windows: a.windows, readAt: a.readAt, error: a.error, freshness: a.freshness },
     })) }), 0o600],
@@ -425,7 +425,7 @@ function changeHud({ accounts, mode, env, now, dirs }) {
   if (mode === 'off' && hookup) { line = restoreLine(line, hookup.installed, hookup.previous); hookup = null; }
   const wrapperPath = join(dirs.hud, wrapperName);
   if (wrap && String(line?.command || '').includes(wrapperPath)) throw collision(wrapperPath);
-  if (mode === 'statusline' && line && ((line.type && line.type !== 'command') || ('command' in line && typeof line.command !== 'string'))) throw problem('invalid-settings', '现有 Claude statusLine 不是可包装的命令。');
+  if (wrap && line && ((line.type && line.type !== 'command') || ('command' in line && typeof line.command !== 'string'))) throw problem('invalid-settings', '现有 Claude statusLine 不是可包装的命令。');
 
   const selected = mode === 'off' ? [] : accounts.map(a => ({ ...a, windows: toHudWindows(a) }));
   const entries = mode === 'hud' ? selected : [];
@@ -493,12 +493,12 @@ function changeHud({ accounts, mode, env, now, dirs }) {
   if (JSON.stringify(envs) !== originalEnvs) tx.set(envsPath, createdEnvs && !Object.keys(envs).length ? null : json(envs));
 
   let previousStatusline = null;
-  // The export record restores the original in either mode. Only append passes its command to the wrapper.
+  // Both wrapper modes preserve the original HUD; replace only changes its quota section.
   const legacyWrapper = usesWrapper(record.mode) && !record.files;
   if (wrap) {
     previousStatusline = line ?? null;
-    const previousCommand = mode === 'replace' ? '' : line?.command || '';
-    for (const [name, bytes, bits] of wrapperAssets(selected, previousCommand, env)) asset(name, bytes, bits, legacyWrapper);
+    const previousCommand = line?.command || '';
+    for (const [name, bytes, bits] of wrapperAssets(selected, previousCommand, env, mode)) asset(name, bytes, bits, legacyWrapper);
     settings.statusLine = { ...line, type: 'command', command: wrapper };
   } else {
     if (wasWrapped || record.hookup) {

@@ -274,11 +274,11 @@ function renderSettings() {
   $('save-draft').disabled = busy || !draftDirty;
   $('floating-count').textContent = `${floating == null ? '含新增账号' : `${floating.length} 个账号`}${floatDirty ? ' · 未保存' : ''}`;
   $('draft-count').textContent = `${picked.length} 个账号 · ${draftDirty ? '草稿未保存' : '草稿已保存'}`;
-  const current = data.hud.mode === 'replace' ? '已覆盖' : existing ? '已追加' : '已创建';
+  const current = data.hud.mode === 'replace' ? '已替换额度' : existing ? '已追加' : '已创建';
   $('hud-state').textContent = active ? `${current} · ${exported.length} 个启用账号` : '尚未应用';
   $('hud-note').classList.toggle('bad', !!data.hud.error);
   $('hud-note').textContent = data.hud.error ? 'Claude Code 配置无法读取，请修复后重试。'
-    : existing ? '追加：保留原状态栏，在末尾显示所选额度。覆盖：只显示所选 Magpie 额度。两种方式都可恢复原状态栏。'
+    : existing ? '追加：保留原状态栏，在末尾显示所选额度。替换额度：保留原 HUD 的模型、上下文等内容，只替换能识别的额度片段；无法识别的内容保留。'
     : '当前没有其他状态栏命令。创建后只显示所选的 Magpie 额度。';
   $('export').textContent = existing ? '追加到现有状态栏' : '创建额度状态栏';
   $('export-replace').hidden = !existing;
@@ -410,7 +410,7 @@ async function mutate(id, path, body, committed, success) {
 }
 function exportHud(mode) {
   const slugs = [...picked];
-  const verb = mode === 'replace' ? '已覆盖原状态栏，只显示' : data.hud.hasExistingStatusline ? '已追加' : '已创建状态栏，显示';
+  const verb = mode === 'replace' ? '已替换原额度部分，显示' : data.hud.hasExistingStatusline ? '已追加' : '已创建状态栏，显示';
   mutate('hud-result', 'api/hud', { mode, slugs }, 'hud', report => {
     if (mode === 'off') return '已恢复原来的状态栏配置。';
     return `${verb} ${report.written.length} 个账号 · ${report.written.map(a => a.label).join('、')}`;

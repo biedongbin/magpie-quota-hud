@@ -182,7 +182,11 @@ test('manual refresh reads the canonical kept report after refreshing internal c
   });
   await new Promise((done) => api.listen(0, '127.0.0.1', done));
   t.after(() => { api.closeAllConnections(); return new Promise((done) => api.close(done)); });
-  assert.deepEqual(await refreshQuotas({ MAGPIE_ADDR: String(api.address().port) }), [codex]);
+  // The status filters read Magpie's local account switches, so the HTTP-shape
+  // test runs against an empty sandbox rather than the developer's own accounts.
+  const home = mkdtempSync(join(tmpdir(), 'qhud-refresh-'));
+  const isolated = { MAGPIE_ADDR: String(api.address().port), HOME: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_CACHE_HOME: join(home, '.cache') };
+  assert.deepEqual(await refreshQuotas(isolated), [codex]);
   assert.deepEqual(calls, ['POST /v1/magpie/quotas/refresh', 'GET /v1/magpie/quotas?kept=1']);
 });
 

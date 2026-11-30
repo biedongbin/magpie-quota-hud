@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,14 +27,15 @@ const quota = {
 
 let data = [quota];
 let hang = false;
+let delayMs = 0;
 let lastRequestAt = 0;
 const requests = new Set();
 const api = createServer((req, res) => {
   lastRequestAt = Date.now();
   requests.add(`${req.method} ${req.url}`);
   if (hang) return;
-  res.setHeader('content-type', 'application/json');
-  res.end(JSON.stringify({ data }));
+  const reply = () => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data })); };
+  if (delayMs) setTimeout(reply, delayMs); else reply();
 });
 await new Promise((r) => api.listen(0, '127.0.0.1', r));
 const port = api.address().port;
@@ -64,6 +65,8 @@ function runNode(file, childEnv, input = '{}') {
   });
 }
 const { describeAll } = await import('../server/quotas.mjs');
+const cacheFile = join(hud, '.magpie-statusline-cache.json');
+const clearCache = () => rmSync(cacheFile, { force: true });
 
 test('the status line runs what it replaced and adds the accounts', async () => {
   const accounts = describeAll([quota], Date.now());
@@ -75,7 +78,8 @@ test('the status line runs what it replaced and adds the accounts', async () => 
   removeHud({ env });
 });
 
-test('an offline gateway preserves the previous line and marks the export snapshot stale', async () => {
+test('an offline gateway without a successful read preserves the previous line and marks the export snapshot stale', async () => {
+  clearCache();
   const accounts = describeAll([quota], Date.now());
   exportHud({ accounts, mode: 'statusline', env, now: Date.now() });
   const out = await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env, MAGPIE_ADDR: '127.0.0.1:1' });
@@ -98,6 +102,7 @@ test('a previous command that fails contributes nothing', async () => {
 });
 
 test('offline snapshots expire 24 hours after the reading', async () => {
+  clearCache();
   writeFileSync(join(claude, 'settings.json'), JSON.stringify({ env: {} }, null, 2));
   const accounts = describeAll([{ ...quota, readAt: new Date(Date.now() - 25 * 3600_000).toISOString() }]);
   exportHud({ accounts, mode: 'statusline', env, now: Date.now() });
@@ -177,6 +182,88 @@ test('a hung previous command and gateway are bounded and run concurrently', asy
     assert.match(out, /离线/);
     assert.ok(Date.now() - before < 2500, 'the wrapper must not wait for a 10s command');
   } finally { hang = false; api.closeAllConnections(); removeHud({ env }); }
+});
+
+test('replace preserves the original HUD session/tools/costs and substitutes only quota segments', async () => {
+  const original = 'Sonnet | my-project | ctx 45%\nOld account 5h:[██░░░░░░] 10% (1h) | Tools read 2\nAgents idle\nCost Month $3.00';
+  const producer = join(sandbox, 'original.mjs');
+  writeFileSync(producer, `process.stdout.write(${JSON.stringify(original)});`);
+  writeFileSync(join(claude, 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: `${JSON.stringify(process.execPath)} ${JSON.stringify(producer)}` } }));
+  data = [{ ...quota, windows: [{name:'5 hours',used:62,resetsAt:new Date(Date.now()+3*3600_000).toISOString()}, {name:'Weekly',used:91}] }];
+  exportHud({ accounts: describeAll(data), mode:'replace', env });
+  try {
+    const out = await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env }, JSON.stringify({model:{display_name:'Must not replace original header'},context_window:{used_percentage:75}}));
+    const plain = out.replace(/\x1b\[[0-9;]*m/g,'');
+    assert.match(plain, /^Sonnet \| my-project \| ctx 45%/);
+    assert.match(plain, /Tools read 2/); assert.match(plain,/Agents idle/); assert.match(plain,/Cost Month \$3.00/);
+    assert.match(plain, /ZCode.*5h \[█+░+\] 62% \(3h/);
+    assert.match(plain, /周 \[█+░*\] 91%/);
+    assert.doesNotMatch(plain,/Old account|10%|Must not replace original header/);
+    assert.ok(plain.split('\n').length>=4);
+  } finally { data=[quota]; removeHud({env}); }
+});
+
+test('replacement does not guess at unknown third-party lines and preserves each account on its own line', async () => {
+  writeFileSync(join(claude,'settings.json'), JSON.stringify({statusLine:{type:'command',command:'echo custom-content'}}));
+  const peer = {...quota,user:'second',name:'Second',provider:'second'};
+  data=[quota,peer]; exportHud({accounts:describeAll(data),mode:'replace',env});
+  try {
+    const plain=(await runNode(join(hud,'.magpie-statusline.mjs'),{...process.env,...env})).replace(/\x1b\[[0-9;]*m/g,'');
+    assert.match(plain,/^custom-content\nZCode/);assert.match(plain,/\nSecond/);
+  } finally {data=[quota];removeHud({env});}
+});
+
+test('without an original status line the plugin renders session information and a valid zero context', async () => {
+  writeFileSync(join(claude,'settings.json'),'{}');
+  exportHud({accounts:describeAll([quota]),mode:'replace',env});
+  try {
+    const input={model:{display_name:'Claude Sonnet'},workspace:{current_dir:'/safe/project'},context_window:{used_percentage:0}};
+    const plain=(await runNode(join(hud,'.magpie-statusline.mjs'),{...process.env,...env},JSON.stringify(input))).replace(/\x1b\[[0-9;]*m/g,'');
+    assert.match(plain,/^Claude Sonnet \| project \| ctx \[░{8}\] 0%\nZCode/);
+  } finally {removeHud({env});}
+});
+
+test('a gateway slower than 300ms still counts as online', async () => {
+  delayMs = 520;
+  data = [{ ...quota, readAt: new Date().toISOString() }];
+  exportHud({ accounts: describeAll(data), mode: 'statusline', env });
+  try {
+    const plain = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env })).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(plain, /ZCode/);
+    assert.match(plain, /62%/);
+    assert.doesNotMatch(plain, /离线|旧读数/);
+  } finally { delayMs = 0; removeHud({ env }); }
+});
+
+test('offline falls back to the last successful read, not the export-time snapshot', async () => {
+  const sevenHoursAgo = new Date(Date.now() - 7 * 3600_000).toISOString();
+  const stale = [{ ...quota, readAt: sevenHoursAgo }];
+  exportHud({ accounts: describeAll(stale), mode: 'replace', env });
+  try {
+    // One online render records the current readings.
+    data = [{ ...quota, windows: [{ name: 'Weekly', used: 33 }], readAt: new Date().toISOString() }];
+    const online = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env })).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(online, /ZCode.*33%/);
+    assert.doesNotMatch(online, /7小时前/);
+    // Then the gateway is unreachable: the cached read must win over the snapshot.
+    const offline = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env, MAGPIE_ADDR: '127.0.0.1:1' })).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(offline, /ZCode/);
+    assert.match(offline, /33%/);
+    assert.doesNotMatch(offline, /7小时前/);
+    assert.match(offline, /离线/);
+  } finally { data = [quota]; removeHud({ env }); }
+});
+
+test('the cache holds only the exported accounts', async () => {
+  const outsider = { ...quota, provider: 'outsider', name: 'Outsider', user: 'other', windows: [{ name: 'Weekly', used: 5 }] };
+  data = [quota, outsider];
+  exportHud({ accounts: describeAll([quota]), mode: 'statusline', env });
+  try {
+    await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env });
+    const cached = JSON.parse(readFileSync(join(hud, '.magpie-statusline-cache.json'), 'utf8'));
+    assert.deepEqual(cached.data.map(q => q.provider), ['zcode']);
+    assert.equal((readFileSync(join(hud, '.magpie-statusline-cache.json'), 'utf8').match(/outsider/g) || []).length, 0);
+  } finally { data = [quota]; removeHud({ env }); }
 });
 
 test.after(() => new Promise((r) => api.close(r)));

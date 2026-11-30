@@ -1,18 +1,18 @@
 <h1 align="center">Magpie Quota HUD</h1>
 <p align="center">Keep your AI quota windows visible on macOS — on your desktop and in Claude Code.</p>
-<p align="center"><strong>0.5.0</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><strong>0.5.2</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
 
 [![Magpie Quota HUD demo poster](docs/videos/magpie-quota-hud-en.jpg)](docs/videos/magpie-quota-hud-en.mp4)
 
 **[Watch / download the English demo](docs/videos/magpie-quota-hud-en.mp4)** · [中文演示](docs/videos/magpie-quota-hud-zh-CN.mp4)
 
-The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](docs/video-source/README.md).
+The videos show version 0.5.0; since 0.5.1, replacement preserves non-quota HUD output. The status line reads the gateway with a 1.1-second budget, runs alongside the original command, and falls back to its most recent successful read — not the export-time snapshot — when the gateway is unreachable. The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](docs/video-source/README.md).
 
 Magpie Quota HUD turns the quota readings already held by your local Magpie gateway into a floating overview and an optional Claude Code status line. Choose the accounts you want, arrange their order, and keep every supported usage window in view.
 
 **The current interface is in Simplified Chinese.** This English guide includes the Chinese labels you will see in the app.
 
-## What you get in 0.5.0
+## What you get in 0.5.2
 
 | Feature | Behavior |
 | --- | --- |
@@ -20,9 +20,9 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 | Separate account selections | Choose and order accounts independently for the floating window and Claude Code. |
 | Central settings | Open/close the window, see its actual running state, choose a layout, and set the reading interval from Magpie’s plugin page. Changes apply without restarting the plugin host. |
 | Native Magpie panel | Click a quota row to toggle Magpie’s own menu-bar panel through `magpie panel`. |
-| Claude Code integration | Append quotas to an existing status line, replace it, create one, or restore the original configuration. |
+| Claude Code integration | Append quotas, replace recognizable quota sections while preserving other HUD content, create a status line, or restore the original configuration. |
 | Account status awareness | Explicitly disabled local providers, keys, logins, and associated subscription plugins are filtered using Magpie’s local status records. |
-| Honest reading status | Old readings, unknown timestamps, failed reads, and offline snapshots remain visibly identified. |
+| Honest reading status | Old readings, unknown timestamps, failed reads, and offline fallbacks remain visibly identified and dated. |
 
 Usage percentages mean **used**, not remaining. For capped request counts or monetary allowances, the plugin calculates `used amount / limit × 100%`. Wallet-only balances, unlimited allowances, `Unknown` placeholders, and MCP tool quotas are excluded from model quota windows.
 
@@ -81,7 +81,7 @@ In **Claude Code 状态栏** (Claude Code status line), select accounts and use 
 | --- | --- |
 | **保存账号草稿 · Save account draft** | Saves the selection and order only. Claude Code’s configuration is unchanged. |
 | **追加到现有状态栏 · Append to existing status line** | Runs the original command and adds the selected Magpie quotas after its output. |
-| **覆盖现有状态栏 · Replace existing status line** | Shows only the selected Magpie quotas. The original command does not run while replacement is active; its configuration is preserved for restoration. |
+| **替换原额度部分 · Replace quota section** | Runs the original HUD and preserves model, context, directory and other output. Replaces only recognizable measured quota segments with per-account progress bars and reset countdowns. Unrecognized third-party content is preserved. |
 | **创建额度状态栏 · Create quota status line** | Creates a quota status line when none is configured. |
 | **恢复原状态栏 · Restore original status line** | Restores the configuration from before integration, whether you used append or replace. |
 

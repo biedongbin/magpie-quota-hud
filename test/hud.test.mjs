@@ -251,7 +251,9 @@ test('append → replace → append → off restores the original command and al
     assert.equal(status.hasExistingStatusline, true);
     assert.deepEqual(status.selected, [b.slug]);
     assert.deepEqual(get(f.recordPath).previousStatusline, statusLine);
-    assert.equal(get(join(f.hud, '.magpie-statusline.json')).previous, mode === 'replace' ? '' : statusLine.command);
+    const wrapper = get(join(f.hud, '.magpie-statusline.json'));
+    assert.equal(wrapper.previous, statusLine.command);
+    assert.equal(wrapper.mode, mode);
     assert.deepEqual(get(f.settingsPath), { ...f.initial, statusLine: { ...statusLine, command: status.statusline } });
   }
   f.off();
@@ -259,8 +261,8 @@ test('append → replace → append → off restores the original command and al
   assert.deepEqual(get(f.settingsPath), f.initial);
 });
 
-test('repeated replace never runs the original and keeps edits made while the wrapper is active', t => {
-  const statusLine = { type: 'command', command: 'echo ran > "$CLAUDE_CONFIG_DIR/called"', custom: 'before' };
+test('repeated replace runs the preserved original and keeps edits made while the wrapper is active', t => {
+  const statusLine = { type: 'command', command: 'echo ran > "$CLAUDE_CONFIG_DIR/called"; printf ORIGINAL-MARKER', custom: 'before' };
   const f = fixture(t, { settings: { statusLine } });
   f.write('replace', [a]);
   const settings = get(f.settingsPath);
@@ -268,13 +270,15 @@ test('repeated replace never runs the original and keeps edits made while the wr
   settings.tools = { custom: ['kept'] };
   put(f.settingsPath, settings);
   f.write('replace', [b]);
-  assert.equal(get(join(f.hud, '.magpie-statusline.json')).previous, '');
+  assert.equal(get(join(f.hud, '.magpie-statusline.json')).previous, statusLine.command);
+  assert.equal(get(join(f.hud, '.magpie-statusline.json')).mode, 'replace');
   assert.equal(get(f.recordPath).previousStatusline.command, statusLine.command);
   const out = execFileSync(process.execPath, [join(f.hud, '.magpie-statusline.mjs')], {
     env: { ...process.env, ...f.env, MAGPIE_ADDR: '127.0.0.1:1' }, input: '{}', encoding: 'utf8', timeout: 5000,
   });
   assert.ok(out.includes(b.label));
-  assert.equal(fs.existsSync(join(f.env.CLAUDE_CONFIG_DIR, 'called')), false);
+  assert.ok(out.includes('ORIGINAL-MARKER'));
+  assert.equal(fs.readFileSync(join(f.env.CLAUDE_CONFIG_DIR, 'called'), 'utf8'), 'ran\n');
   f.off();
   assert.deepEqual(get(f.settingsPath), { statusLine: { ...statusLine, custom: 'edited' }, tools: settings.tools });
   for (const name of ['.magpie-statusline.mjs', '.magpie-quotas.mjs', '.magpie-statusline.json']) {
