@@ -11,6 +11,7 @@ const env = {
   HOME: sandbox,
   XDG_CONFIG_HOME: join(sandbox, '.config'),
   CLAUDE_CONFIG_DIR: join(sandbox, '.claude'),
+  QHUD_STATE_DIR: join(sandbox, 'state'),
 };
 const claude = join(sandbox, '.claude');
 const hud = join(claude, 'hud');

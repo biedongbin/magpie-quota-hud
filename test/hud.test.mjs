@@ -30,7 +30,7 @@ function fixture(t, { runtime = runtimeFiles, withEntries = true, settings } = {
   const claude = join(root, '.claude');
   const hud = join(claude, 'hud');
   const state = join(root, 'magpie', 'quota-hud');
-  const env = { HOME: root, CLAUDE_CONFIG_DIR: claude, MAGPIE_CONFIG_DIR: join(root, 'magpie') };
+  const env = { HOME: root, CLAUDE_CONFIG_DIR: claude, MAGPIE_CONFIG_DIR: join(root, 'magpie'), QHUD_STATE_DIR: state };
   const envsPath = join(hud, 'envs.json');
   const settingsPath = join(claude, 'settings.json');
   const recordPath = join(state, 'export.json');

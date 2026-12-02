@@ -1,6 +1,6 @@
 <h1 align="center">Magpie Quota HUD</h1>
 <p align="center">Keep your AI quota windows visible on macOS — on your desktop and in Claude Code.</p>
-<p align="center"><strong>0.6.1</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><strong>0.7.0</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
 
 [![Magpie Quota HUD demo poster](docs/videos/magpie-quota-hud-en.jpg)](docs/videos/magpie-quota-hud-en.mp4)
 
@@ -14,18 +14,25 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 
 **The current interface is in Simplified Chinese.** This English guide includes the Chinese labels you will see in the app.
 
-## What you get in 0.6.1
+## What you get in 0.7.0
 
 | Feature | Behavior |
 | --- | --- |
 | Four floating layouts | Card, glass, compact, and list, with a saved layout and window position. |
 | Separate account selections | Choose and order accounts independently for the floating window and Claude Code. |
-| Central settings | Open/close the window, see its actual running state, choose a layout, and set the reading interval from Magpie’s plugin page. Changes apply without restarting the plugin host. |
+| Central settings | Open/close the window, see its actual running state, choose a layout, set the reading interval, and create the optional applications-folder launcher from Magpie’s plugin page. Changes apply without restarting the plugin host. |
 | Native Magpie panel | Click a quota row to toggle Magpie’s own menu-bar panel through `magpie panel`. |
 | Claude Code integration | Append quotas, replace recognizable quota sections while preserving other HUD content, create a status line, or restore the original configuration. |
 | Account status awareness | Explicitly disabled local providers, keys, logins, and associated subscription plugins are filtered using Magpie’s local status records. |
 | Honest reading status | Old readings, unknown timestamps, failed reads, and offline fallbacks remain visibly identified and dated. |
 | Automatic vendor refresh | When the newest reading is older than the chosen interval (5, 10, 15 or 30 minutes, or off), the plugin asks Magpie to query the vendors instead of showing the same numbers for hours. At most one request a minute, and none while another refresh is running. |
+
+### What the plugin asks of your computer
+
+- **Its own loopback service.** The page talks to `127.0.0.1:3477`; every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name and nothing else.
+- **It stops when you stop it.** The service checks Magpie's plugin list; switched off or removed in Magpie, it closes the floating window, stops its timers, closes the port, and exits. Nothing keeps polling vendors after the plugin is gone.
+- **State lives in the plugin.** Settings and the HUD export record are kept in the plugin's own directory (`.state/`), not in Magpie's config folder. An upgrade from 0.6.x moves the old folder once.
+- **Nothing is created unasked.** The `Magpie 额度悬浮窗` launcher in your Applications folder is opt-in, from the plugin page; the plugin never writes to Claude Code without the export button, and the status line only reads Magpie's kept readings.
 
 Usage percentages mean **used**, not remaining. For capped request counts or monetary allowances, the plugin calculates `used amount / limit × 100%`. Wallet-only balances, unlimited allowances, `Unknown` placeholders, and MCP tool quotas are excluded from model quota windows.
 

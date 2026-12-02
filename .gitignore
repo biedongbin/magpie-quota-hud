@@ -6,3 +6,4 @@ node_modules/
 .render-cache/
 __pycache__/
 *.py[cod]
+.state/

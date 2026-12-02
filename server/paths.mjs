@@ -5,8 +5,10 @@
 // $XDG_CONFIG_HOME/magpie on Linux (else ~/.config/magpie, %APPDATA% on
 // Windows), and $CLAUDE_CONFIG_DIR or ~/.claude for Claude Code.
 
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export function home(env = process.env) {
   return env.HOME || env.USERPROFILE || homedir();
@@ -30,10 +32,55 @@ export function hudDir(env = process.env) {
   return env.TOKENHUD_HUD_DIR || join(claudeDir(env), 'hud');
 }
 
+// pluginRoot is the directory this package was loaded from, wherever magpie
+// put it (a checkout, or magpie's own install). State belongs here, not in
+// magpie's config folder, which is magpie's.
+export function pluginRoot() {
+  return dirname(dirname(fileURLToPath(import.meta.url)));
+}
+
+export function packageName() {
+  try { return JSON.parse(readFileSync(join(pluginRoot(), 'package.json'), 'utf8')).name || 'magpie-quota-hud'; }
+  catch { return 'magpie-quota-hud'; }
+}
+
 // stateDir is this plugin's own: its settings, its HUD export record and
-// backups of what it changed.
+// backups of what it changed. QHUD_STATE_DIR moves it (tests, and a user who
+// wants it elsewhere).
 export function stateDir(env = process.env) {
+  return env.QHUD_STATE_DIR || join(pluginRoot(), '.state');
+}
+
+// Releases before 0.7.0 kept state in magpie's config folder.
+export function legacyStateDir(env = process.env) {
   return join(magpieDir(env), 'quota-hud');
+}
+
+// adoptLegacyState moves that folder here once, so an upgrade keeps the
+// window's settings and the HUD export record. The legacy copy wins when it
+// is newer (it is the one the running release has been writing), and it is
+// only removed after every file arrived.
+export function adoptLegacyState(env = process.env) {
+  const target = stateDir(env), legacy = legacyStateDir(env);
+  if (target === legacy || !existsSync(legacy)) return false;
+  const legacyState = join(legacy, 'state.json');
+  const targetState = join(target, 'state.json');
+  const newer = (a, b) => {
+    try { return statSync(a).mtimeMs >= statSync(b).mtimeMs; } catch { return existsSync(a); }
+  };
+  if (existsSync(targetState) && newer(targetState, legacyState)) return false;
+  mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+  mkdirSync(target, { recursive: true, mode: 0o700 });
+  try {
+    // Copy entry by entry: the target already holds this run's log file, and
+    // cpSync would otherwise nest the whole folder inside it.
+    for (const name of readdirSync(legacy)) {
+      cpSync(join(legacy, name), join(target, name), { recursive: true, force: true });
+    }
+  } catch { return false; }
+  if (!existsSync(targetState)) return false;
+  try { rmSync(legacy, { recursive: true, force: true }); } catch { /* left behind; harmless */ }
+  return true;
 }
 
 export function stateFile(env = process.env) {

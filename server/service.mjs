@@ -10,12 +10,14 @@ import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
-import { hudDir, isMac } from './paths.mjs';
+import { adoptLegacyState, hudDir, isMac } from './paths.mjs';
+import { pluginState } from './lifecycle.mjs';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/index.html', ['index.html', 'text/html']],
   ['/static/style.css', ['style.css', 'text/css']], ['/static/app.js', ['app.js', 'text/javascript']],
+  ['/control.js', ['control.js', 'text/javascript']],
 ]);
 for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
   assets.set(`/static/logos/${provider}.png`, [`logos/${provider}.png`, 'image/png']);
@@ -79,11 +81,12 @@ export async function doExport(env, mode, requested) {
 }
 
 export function createService({ env = process.env, port = Number(env.QHUD_PORT) || defaultPort } = {}) {
+  try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
   const controlToken = randomBytes(32).toString('hex');
   const accountRevision = () => accountStatusRevision(env);
   let sourcePort = magpiePort(env);
   let snapshot = { at: 0, accounts: cachedReadings(env, sourcePort), error: '' };
-  let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0;
+  let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0, lifecycleTimer, stopping = false;
   async function fetchAccounts(fresh) {
     const port = magpiePort(env);
     const revision = accountRevision();
@@ -133,6 +136,26 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
   // behind the user's interval, ask magpie to poll now instead of showing the
   // same numbers for hours. The vendor call is throttled: one attempt a minute
   // at most, and none at all while a previous refresh is still running.
+  // Off or removed in magpie, the plugin must leave nothing behind: no window
+  // reopening every half minute, no vendor polls, no service on 3477.
+  async function shutdown(reason) {
+    if (stopping) return;
+    stopping = true;
+    console.error('[quota-hud] stopping:', reason);
+    try { float.close(env); } catch { /* already gone */ }
+    clearInterval(watchdog);
+    clearInterval(autoTimer);
+    clearInterval(lifecycleTimer);
+    await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
+    if (env.QHUD_NO_EXIT !== '1') process.exit(0);
+  }
+
+  function checkLifecycle() {
+    const state = pluginState(env);
+    if (state === 'off' || state === 'absent') { shutdown(`plugin ${state}`).catch(() => {}); }
+    return state;
+  }
+
   async function maintain(now = Date.now()) {
     const state = loadState(env);
     const interval = Number(state.autoRefreshSeconds);
@@ -177,7 +200,8 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: { ...float.status(env), open: state.float.open }, settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
+      float: { ...float.status(env), open: float.status(env).running || state.float.open }, settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
+      launcher: float.launcherStatus(env),
       platform: process.platform, mac: isMac,
     };
   }
@@ -185,29 +209,34 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     const host = req.headers.host;
     if (host !== `127.0.0.1:${service.port}` && host !== `localhost:${service.port}`) throw invalid('仅支持本机访问。', 403);
     const path = new URL(req.url, service.url).pathname;
-    const control = path === '/control/state' || path === '/control/float';
-    const capabilityAPI = control || path.startsWith('/api/');
-    if (req.headers.origin === 'null' && req.method === 'OPTIONS' && capabilityAPI) {
+    // Every route that reads or changes anything needs the token this
+    // process made. Only the bootstrap pages and their assets are open.
+    const guarded = path.startsWith('/api/') || path.startsWith('/control/');
+    const tokenOK = req.headers['x-quota-control'] === controlToken;
+    if (req.headers.origin === 'null' && req.method === 'OPTIONS' && guarded) {
       res.writeHead(204, { 'Access-Control-Allow-Origin':'null', 'Access-Control-Allow-Headers':'content-type,x-quota-control', 'Access-Control-Allow-Methods':'GET,POST' });
       return res.end();
     }
-    const authorizedControl = capabilityAPI && req.headers['x-quota-control'] === controlToken;
-    if (req.headers.origin && req.headers.origin !== `http://${host}` && !(req.headers.origin === 'null' && authorizedControl)) throw invalid('forbidden origin', 403);
-    if (authorizedControl) res.setHeader('Access-Control-Allow-Origin', 'null');
-    if (control && !authorizedControl) throw invalid('控制凭证已过期，请重新打开插件页面。', 403);
-    if (path === '/settings') {
+    if (req.headers.origin && req.headers.origin !== `http://${host}` && !(req.headers.origin === 'null' && tokenOK)) throw invalid('forbidden origin', 403);
+    if (tokenOK) res.setHeader('Access-Control-Allow-Origin', 'null');
+    if (path === '/health') {
+      if (req.method !== 'GET') throw invalid('method not allowed', 405);
+      return json(res, 200, { application: 'magpie-quota-hud', version, servicePid: process.pid });
+    }
+    if (guarded && !tokenOK) throw invalid('控制凭证已失效，请重新打开插件页面。', 403);
+    if (path === '/' || path === '/settings' || path === '/index.html') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
       const html = readFileSync(join(webDir, 'index.html'), 'utf8').replace('<head>', `<head><meta name="quota-control" content="${controlToken}">`);
-      res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','content-security-policy':"frame-ancestors 'self' wails://localhost http://127.0.0.1:* http://localhost:*"});
+      const framing = path === '/' ? { 'x-frame-options': 'DENY' }
+        : { 'content-security-policy': "frame-ancestors 'self' wails://localhost http://127.0.0.1:* http://localhost:*" };
+      res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer', ...framing});
       return res.end(html);
     }
-    if (path === '/launcher' || path === '/control.js') {
+    if (path === '/launcher') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
-      const script = path === '/control.js';
-      let text = readFileSync(join(webDir, script ? 'control.js' : 'launcher.html'), 'utf8');
-      if (!script) text = text.replace('__CONTROL_TOKEN__', controlToken);
-      res.writeHead(200, {'content-type':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer'});
-      return res.end(text);
+      const html = readFileSync(join(webDir, 'launcher.html'), 'utf8').replace('__CONTROL_TOKEN__', controlToken);
+      res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-frame-options':'DENY'});
+      return res.end(html);
     }
     if (path === '/control/state') return json(res,200,{running:float.status(env).running, accountsRevision: accountRevision()});
     if (path === '/control/float') {
@@ -221,6 +250,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     res.setHeader('X-Frame-Options', 'DENY');
     if (req.method === 'GET') {
       if (path === '/api/state') return json(res, 200, await payload());
+      if (path === '/api/window') return json(res, 200, { running: float.status(env).running, accountsRevision: accountRevision() });
       if (path === '/api/preferences') return json(res, 200, {revision: preferencesRevision(loadState(env), accountRevision())});
       if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
       const asset = assets.get(path);
@@ -272,6 +302,21 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         const state = await payload();
         return json(res, 200, { float: state.float, state });
       }
+      case '/api/launcher': {
+        if (typeof body.create !== 'boolean') throw invalid('需要指定是否创建启动器。');
+        try {
+          if (body.create) float.ensureLauncher(service.url, env);
+          else float.removeLauncher(env);
+        } catch (e) { throw invalid(e.message); }
+        const state = await payload();
+        return json(res, 200, { launcher: state.launcher, state });
+      }
+      case '/api/shutdown': {
+        res.writeHead(202, { 'content-type':'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true }));
+        setTimeout(() => { shutdown('requested').catch(() => {}); }, 50);
+        return;
+      }
       case '/api/float/closed':
         saveState({ float: { open: false, pid: 0 } }, env);
         return json(res, 200, { ok: true });
@@ -303,7 +348,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     } catch (e) { console.error('[quota-hud] 恢复悬浮窗失败', e.message); }
   }
   const service = {
-    server, port, url: `http://127.0.0.1:${port}/`, accounts, maintain,
+    server, port, url: `http://127.0.0.1:${port}/`, accounts, maintain, controlToken, checkLifecycle, shutdown,
     async start({ waitMs = 45_000 } = {}) {
       const until = Date.now() + waitMs;
       for (;;) {
@@ -326,11 +371,14 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       watchdog.unref?.();
       autoTimer = setInterval(() => { maintain().catch(() => {}); }, 30_000);
       autoTimer.unref?.();
+      lifecycleTimer = setInterval(checkLifecycle, 30_000);
+      lifecycleTimer.unref?.();
       return service;
     },
     async stop() {
       clearInterval(watchdog);
       clearInterval(autoTimer);
+      clearInterval(lifecycleTimer);
       await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
     },
   };

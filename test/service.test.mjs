@@ -6,11 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const sandbox = mkdtempSync(join(tmpdir(), 'qhud-svc-'));
+const state = join(sandbox, 'plugin-state');
 const env = {
   HOME: sandbox,
   XDG_CONFIG_HOME: join(sandbox, '.config'),
   XDG_CACHE_HOME: join(sandbox, '.cache'),
   CLAUDE_CONFIG_DIR: join(sandbox, '.claude'),
+  QHUD_STATE_DIR: state,
 };
 const claude = join(sandbox, '.claude');
 const hud = join(claude, 'hud');
@@ -55,15 +57,17 @@ writeFileSync(join(claude, 'settings.json'), JSON.stringify({ env: { ACCOUNT_ENV
 const { createService } = await import('../server/service.mjs');
 const svc = await createService({ env, port: 0 }).start();
 const base = svc.url.replace(/\/$/, '');
+const token = svc.controlToken;
+const auth = { 'x-quota-control': token };
 
-const get = async (path) => {
-  const res = await fetch(base + path);
+const get = async (path, headers = auth) => {
+  const res = await fetch(base + path, { headers });
   return { status: res.status, body: await res.json() };
 };
 const post = async (path, body, headers = {}) => {
   const res = await fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: { 'content-type': 'application/json', ...auth, ...headers },
     body: JSON.stringify(body),
   });
   return { status: res.status, body: await res.json() };
@@ -93,8 +97,8 @@ test('a selection is kept and only live accounts are taken', async () => {
   const slug = body.accounts[0].slug;
   const r = await post('/api/selection', { slugs: [slug, 'mqp-nope-00000000'] });
   assert.deepEqual(r.body.selection, [slug]);
-  const state = JSON.parse(readFileSync(join(sandbox, '.config', 'magpie', 'quota-hud', 'state.json'), 'utf8'));
-  assert.deepEqual(state.selection, [slug]);
+  const saved = JSON.parse(readFileSync(join(state, 'state.json'), 'utf8'));
+  assert.deepEqual(saved.selection, [slug]);
 });
 
 test('the export writes the selected account and nothing else', async () => {
@@ -206,28 +210,34 @@ test('malformed export and missing accounts leave all prior settings in place', 
   }
 });
 
-test('sandboxed control page uses a per-process capability instead of Magpie options', async () => {
-  const html = await fetch(base + '/launcher');
-  assert.equal(html.status, 200);
-  assert.equal(html.headers.get('x-frame-options'), null);
-  const text = await html.text();
-  assert.match(text, /关闭悬浮窗/);
-  const token = /name="quota-control" content="([a-f0-9]{64})"/.exec(text)[1];
-  const code = await (await fetch(base + '/control.js')).text();
-  assert.ok(!code.includes(token));
-  assert.equal((await fetch(base + '/control/state', { headers:{origin:'null'} })).status,403);
-  const r = await fetch(base + '/control/state', { headers:{origin:'null','x-quota-control':token} });
-  assert.equal(r.status,200);
-  assert.equal(r.headers.get('access-control-allow-origin'),'null');
-  assert.equal((await r.json()).running,false);
-  assert.equal((await post('/api/settings', {style:'card'}, {origin:'null'})).status,403);
+test('every data route needs the token; only the bootstrap pages are open', async () => {
+  // The page magpie frames carries the token; nothing else exposes data.
   const config = await fetch(base + '/settings');
-  assert.equal(config.headers.get('x-frame-options'),null);
-  const configToken = /name="quota-control" content="([a-f0-9]{64})"/.exec(await config.text())[1];
-  const settingsResponse = await post('/api/settings', {style:'list'}, {origin:'null','x-quota-control':configToken});
-  assert.equal(settingsResponse.status,200);
-  assert.equal(settingsResponse.body.settings.style,'list');
-  await post('/api/settings', {style:'card'});
+  assert.equal(config.status, 200);
+  assert.equal(config.headers.get('x-frame-options'), null);
+  const page = await config.text();
+  assert.match(page, /name="quota-control" content="[a-f0-9]{64}"/);
+  const pageToken = /name="quota-control" content="([a-f0-9]{64})"/.exec(page)[1];
+  // The launcher is a normal page, not something to frame.
+  const launcher = await fetch(base + '/launcher');
+  assert.equal(launcher.status, 200);
+  assert.equal(launcher.headers.get('x-frame-options'), 'DENY');
+  assert.match(await launcher.text(), /关闭悬浮窗/);
+
+  for (const path of ['/api/state', '/api/preferences', '/api/window', '/control/state']) {
+    assert.equal((await fetch(base + path)).status, 403, path + ' without a token');
+    assert.equal((await fetch(base + path, { headers: { 'x-quota-control': 'wrong' } })).status, 403, path + ' with a wrong token');
+    assert.equal((await fetch(base + path, { headers: { 'x-quota-control': pageToken } })).status, 200, path + ' with the page token');
+  }
+  for (const body of [{ style: 'card' }, { mode: 'off' }, { autoRefreshSeconds: 300 }, { create: false }]) {
+    const path = Object.hasOwn(body, 'style') ? '/api/settings' : Object.hasOwn(body, 'mode') ? '/api/hud' : Object.hasOwn(body, 'create') ? '/api/launcher' : '/api/settings';
+    assert.equal((await post(path, body, { 'x-quota-control': 'wrong' })).status, 403, path + ' must refuse a wrong token');
+  }
+  assert.equal((await fetch(base + '/health')).status, 200);
+  const health = await (await fetch(base + '/health')).json();
+  assert.equal(health.application, 'magpie-quota-hud');
+  assert.equal(typeof health.servicePid, 'number');
+  assert.ok(!('accounts' in health) && !('hud' in health), 'health carries no readings');
 });
 
 test('a request from another site is refused', async () => {
@@ -242,7 +252,7 @@ test('four floating layouts round trip while other preferences are retained', as
     assert.equal(r.status, 200);
     assert.equal(r.body.settings.style, style);
     assert.equal((await get('/api/preferences')).body.revision, r.body.preferencesRevision);
-    const saved = JSON.parse(readFileSync(join(sandbox, '.config/magpie/quota-hud/state.json')));
+    const saved = JSON.parse(readFileSync(join(state, 'state.json')));
     assert.equal(saved.style, style);
     assert.equal(r.body.settings.refreshSeconds, 60);
   }
@@ -274,7 +284,7 @@ test('the floating window says whether this computer can draw it', async () => {
 test('a read of magpie that fails is said, not thrown', async () => {
   const down = createService({ env: { ...env, MAGPIE_ADDR: '127.0.0.1:1' }, port: 0 });
   await down.start();
-  const res = await fetch(down.url.replace(/\/$/, '') + '/api/state');
+  const res = await fetch(down.url.replace(/\/$/, '') + '/api/state', { headers: { 'x-quota-control': down.controlToken } });
   const body = await res.json();
   assert.equal(res.status, 200);
   assert.deepEqual(body.accounts, []);
@@ -285,7 +295,7 @@ test('a read of magpie that fails is said, not thrown', async () => {
 test('offline after host restart retains last known readings with their original time', async () => {
   // 0.2.0 cached counted windows and wallet rows in display form. An offline
   // upgrade must show the same allowances as a new read from Magpie.
-  const cache = join(sandbox, '.config/magpie/quota-hud/readings.json');
+  const cache = join(state, 'readings.json');
   const old = JSON.parse(readFileSync(cache, 'utf8'));
   old.accounts[0].windows.push({ label: 'Image generation', text: 'Unknown' });
   old.accounts[1].windows = [{ label: 'Month', amount: 19.8, limit: 60, unit: 'USD' }];
@@ -294,7 +304,7 @@ test('offline after host restart retains last known readings with their original
   gatewayUnavailable = true;
   const restarted = await createService({ env, port: 0 }).start();
   try {
-    const state = await (await fetch(new URL('api/state', restarted.url))).json();
+    const state = await (await fetch(new URL('api/state', restarted.url), { headers: { 'x-quota-control': restarted.controlToken } })).json();
     assert.ok(state.magpie.error);
     assert.equal(state.accounts.length, 2);
     assert.ok(state.accounts.every(a => a.stale));

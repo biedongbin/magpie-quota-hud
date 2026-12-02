@@ -2,7 +2,7 @@
 // and holds a per-state-directory lock while the window exists.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,10 @@ export function unsupported() {
   return e;
 }
 
+function shellQuote(value) {
+  return "'" + String(value).replaceAll("'", "'\\''") + "'";
+}
+
 export function launcherPath(env = process.env) {
   return join(env.HOME || homedir(), 'Applications', 'Magpie 额度悬浮窗.app');
 }
@@ -110,11 +114,38 @@ const launcherInfo = `<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `;
 
-// Finder, Spotlight, Dock and `open` all use the same small launcher. POST
-// through the service so reopening also updates the host's restore state.
+// The launcher is opt-in: the plugin page creates it, never the plugin start.
+// It runs the panel binary itself, so it needs no HTTP route and no token.
+export function launcherStatus(env = process.env) {
+  const app = launcherPath(env);
+  try {
+    const script = readText(join(app, 'Contents', 'MacOS', 'reopen'));
+    return { path: app, exists: script !== '' && script.includes(binaryPath(env)) };
+  } catch { return { path: app, exists: false }; }
+}
+
+export function removeLauncher(env = process.env) {
+  const app = launcherPath(env);
+  if (!launcherStatus(env).exists) return false;
+  rmSync(app, { recursive: true, force: true });
+  return true;
+}
+
+// A launcher the user asked for earlier keeps working across updates; one
+// they never asked for is never created here.
+export function refreshLauncher(url, env = process.env) {
+  if (!isMac) return false;
+  const app = launcherPath(env);
+  if (readText(join(app, 'Contents', 'Info.plist')) !== launcherInfo) return false;
+  ensureLauncher(url, env);
+  return true;
+}
+
 export function ensureLauncher(url, env = process.env) {
+  if (!isMac) throw unsupported();
   const address = new URL(url);
   if (address.protocol !== 'http:' || address.hostname !== '127.0.0.1') throw new Error('悬浮窗启动器需要本机服务地址');
+  build(env);
   const app = launcherPath(env);
   const info = join(app, 'Contents', 'Info.plist');
   const executable = join(app, 'Contents', 'MacOS', 'reopen');
@@ -122,9 +153,10 @@ export function ensureLauncher(url, env = process.env) {
   mkdirSync(dirname(executable), { recursive: true });
   if (!existsSync(info)) writeFileSync(info, launcherInfo, { flag: 'wx' });
   const script = `#!/bin/sh
-if ! /usr/bin/curl --disable --noproxy '*' --silent --show-error --fail --max-time 60 -H 'Content-Type: application/json' --data '{"open":true}' '${address.origin}/api/float' >/dev/null; then
-  /usr/bin/osascript -e 'display alert "无法打开额度悬浮窗" message "请先启动 Magpie 并启用额度悬浮窗插件，然后再试一次。"'
-fi
+# Runs the panel the plugin built; no HTTP route, so nothing to authenticate.
+STATE=${shellQuote(stateDir(env))}
+mkdir -p "$STATE" 2>/dev/null
+exec ${shellQuote(binaryPath(env))} ${shellQuote(address.origin)} "$STATE" >>"$STATE/float.log" 2>&1
 `;
   if (readText(executable) !== script) {
     const temporary = executable + '.' + randomUUID();
@@ -136,7 +168,6 @@ fi
 
 export function open(url, env = process.env) {
   if (!isMac) throw unsupported();
-  try { ensureLauncher(url, env); } catch (e) { console.error('[quota-hud] ' + e.message); }
   const pid = runningPid(env);
   if (pid) {
     // Only current helpers advertise this signal protocol; an older helper

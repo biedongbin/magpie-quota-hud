@@ -9,7 +9,7 @@
 // shows at http://127.0.0.1:<port>/.
 
 import { createService, defaultPort } from './service.mjs';
-import { open as openWindow, close as closeWindow, status as floatStatus, ensureLauncher } from './float.mjs';
+import { open as openWindow, close as closeWindow, refreshLauncher, status as floatStatus } from './float.mjs';
 import { runCommand } from './commands.mjs';
 import { load, save } from './state.mjs';
 import { spawn } from 'node:child_process';
@@ -39,7 +39,7 @@ try {
   // Binding the port is the singleton gate even when several plugin hosts start.
   if (background && error.code === 'EADDRINUSE') {
     const url = `http://127.0.0.1:${port}/`;
-    const response = await fetch(new URL('api/state', url), { signal: AbortSignal.timeout(3000) });
+    const response = await fetch(new URL('health', url), { signal: AbortSignal.timeout(3000) });
     const state = await response.json();
     if (state.application !== 'magpie-quota-hud') throw new Error('端口被其他应用占用');
     await executeHostOptions(url);
@@ -47,9 +47,8 @@ try {
   }
   throw error;
 }
-if (isMac && !process.env.QHUD_NO_LAUNCHER) {
-  try { ensureLauncher(svc.url); }
-  catch (error) { console.error('[quota-hud]', error.message); }
+if (isMac) {
+  try { refreshLauncher(svc.url); } catch (error) { console.error('[quota-hud]', error.message); }
 }
 await executeHostOptions(svc.url);
 console.log(`额度悬浮窗 · ${svc.url}`);

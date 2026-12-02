@@ -15,7 +15,7 @@ const exec = promisify(execFile);
 function sandbox(t) {
   const home = mkdtempSync(join(tmpdir(), 'quota hud native '));
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  return { HOME: home, XDG_CONFIG_HOME: join(home, '.config'), CLAUDE_CONFIG_DIR: join(home, '.claude') };
+  return { HOME: home, XDG_CONFIG_HOME: join(home, '.config'), CLAUDE_CONFIG_DIR: join(home, '.claude'), QHUD_STATE_DIR: join(home, 'state') };
 }
 
 test('build refreshes an old packaged binary and reuses a verified build', mac, (t) => {
@@ -63,6 +63,7 @@ test('LaunchServices reopens a terminated helper and repeated opens retain a sin
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}/`;
   try {
+    ensureLauncher(url, env);
     const one = open(url, env);
     assert.equal(one.started, true);
     assert.equal(runningPid(env), one.pid);
@@ -73,8 +74,10 @@ test('LaunchServices reopens a terminated helper and repeated opens retain a sin
     assert.deepEqual(close(env), { closed: true });
     assert.equal(runningPid(env), 0);
     assert.equal(existsSync(join(stateDir(env), 'float.pid')), false);
-    await exec('/usr/bin/open', ['-g', '-W', launcherPath(env)], { timeout: 12000 });
-    assert.equal(requested, 1);
+    await exec('/usr/bin/open', ['-g', launcherPath(env)], { timeout: 12000 });
+    // The launcher runs the panel itself: no HTTP route, nothing to authenticate.
+    for (let attempt = 0; attempt < 80; attempt++) { const pid = runningPid(env); if (pid && pid !== one.pid) break; await new Promise(r => setTimeout(r, 100)); }
+    assert.equal(requested, 0);
     assert.ok(runningPid(env));
     assert.notEqual(runningPid(env), one.pid);
   } finally {
