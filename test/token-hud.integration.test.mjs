@@ -32,7 +32,7 @@ test('upstream worker and renderer distinguish fresh, stale and replaced account
   await new Promise(resolve => api.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => api.close(resolve)));
   const env = { HOME: home, PATH: process.env.PATH, CLAUDE_CONFIG_DIR: claude, TOKENHUD_HUD_DIR: hud,
-    XDG_CONFIG_HOME: join(home, '.config'), MAGPIE_ADDR: `127.0.0.1:${api.address().port}` };
+    XDG_CONFIG_HOME: join(home, '.config'), QHUD_STATE_DIR: join(home, 'state'), MAGPIE_ADDR: `127.0.0.1:${api.address().port}` };
   const [account] = describeAll([row]);
   const result = await doExport(env, 'hud', [account.slug]);
   const slug = result.written[0].slug;

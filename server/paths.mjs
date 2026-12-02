@@ -48,7 +48,14 @@ export function packageName() {
 // backups of what it changed. QHUD_STATE_DIR moves it (tests, and a user who
 // wants it elsewhere).
 export function stateDir(env = process.env) {
-  return env.QHUD_STATE_DIR || join(pluginRoot(), '.state');
+  if (env.QHUD_STATE_DIR) return env.QHUD_STATE_DIR;
+  // A test with its own HOME that forgets QHUD_STATE_DIR would write into the
+  // checkout's state. Fail loudly instead.
+  const real = process.env.HOME || process.env.USERPROFILE;
+  if (env.HOME && real && env.HOME !== real && !env.QHUD_ALLOW_REAL_STATE) {
+    throw new Error('tests must set QHUD_STATE_DIR when they use a sandbox HOME');
+  }
+  return join(pluginRoot(), '.state');
 }
 
 // Releases before 0.7.0 kept state in magpie's config folder.
