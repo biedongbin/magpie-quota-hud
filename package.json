@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Quota windows for every Magpie account in a floating macOS window and in Claude Code's status line",
   "type": "module",
   "main": "index.js",

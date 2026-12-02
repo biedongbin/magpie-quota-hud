@@ -1,6 +1,6 @@
 <h1 align="center">Magpie Quota HUD</h1>
 <p align="center">Keep your AI quota windows visible on macOS — on your desktop and in Claude Code.</p>
-<p align="center"><strong>0.6.1</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><strong>0.6.2</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
 
 [![Magpie Quota HUD demo poster](docs/videos/magpie-quota-hud-en.jpg)](docs/videos/magpie-quota-hud-en.mp4)
 
@@ -14,7 +14,7 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 
 **The current interface is in Simplified Chinese.** This English guide includes the Chinese labels you will see in the app.
 
-## What you get in 0.6.1
+## What you get in 0.6.2
 
 | Feature | Behavior |
 | --- | --- |
