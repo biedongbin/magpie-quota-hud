@@ -108,6 +108,10 @@ Regular polling and Claude Code rendering read **gateway-kept quotas** at `/v1/m
 - The Claude Code status line can fall back to the snapshot saved when the integration was written. It labels that snapshot **离线 · 旧读数** (Offline · Old reading). Once the original reading is over **24 hours** old, or its age cannot be established, it shows unknown quota instead of a percentage.
 - An offline render does not refresh the exported snapshot. Recovering access to Magpie is necessary to obtain current gateway readings.
 
+## Design and requirements
+
+What the plugin promises, how the service is secured and torn down, where state lives, and what the status line may replace: [docs/architecture.md](docs/architecture.md).
+
 ## Development and verification
 
 Run from the repository directory:

@@ -108,6 +108,10 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 - Claude Code 状态栏可回退到写入接入配置时保存的快照，并显示 **离线 · 旧读数**。原始读数超过 **24 小时**，或无法确认读数年龄时，显示额度未知，不再展示百分比。
 - 离线渲染不会更新导出快照。要取得当前网关读数，需要恢复与 Magpie 的连接。
 
+## 设计与需求
+
+插件的承诺、服务的安全与退出方式、状态存放位置、状态栏可以替换什么，都写在 [docs/architecture.md](docs/architecture.md)。
+
 ## 开发与验证
 
 在仓库目录执行：
