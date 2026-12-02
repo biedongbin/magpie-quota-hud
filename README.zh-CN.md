@@ -1,6 +1,6 @@
 <h1 align="center">Magpie 额度悬浮窗</h1>
 <p align="center">让 AI 额度常驻眼前——在 macOS 桌面与 Claude Code 底部查看各个用量周期。</p>
-<p align="center"><strong>0.6.2</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
+<p align="center"><strong>0.6.1</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
 
 [![Magpie 额度悬浮窗中文演示封面](docs/videos/magpie-quota-hud-zh-CN.jpg)](docs/videos/magpie-quota-hud-zh-CN.mp4)
 
@@ -14,7 +14,7 @@ Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其�
 
 **当前界面为简体中文。** 英文 README 提供英文使用说明，并保留实际界面中的中文按钮名称。
 
-## 0.6.2 提供什么
+## 0.6.1 提供什么
 
 | 功能 | 实际行为 |
 | --- | --- |
