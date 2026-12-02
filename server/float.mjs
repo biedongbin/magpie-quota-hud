@@ -166,6 +166,26 @@ exec ${shellQuote(binaryPath(env))} ${shellQuote(address.origin)} "$STATE" >>"$S
   return app;
 }
 
+// ownedBy says whether the running panel is showing this service's address, so
+// one service never closes a window another one is behind.
+function rememberOwner(url, env) {
+  try { writeFileSync(join(stateDir(env), 'float.owner'), String(url), { mode: 0o600 }); } catch { /* the panel still shows */ }
+}
+
+function forgetOwner(env) {
+  try { unlinkSync(join(stateDir(env), 'float.owner')); } catch { /* none */ }
+}
+
+export function ownedBy(url, env = process.env) {
+  const owner = readText(join(stateDir(env), 'float.owner')).trim();
+  if (owner) return owner.replace(/\/$/, '') === String(url).replace(/\/$/, '');
+  const pid = runningPid(env);
+  if (!pid) return false;
+  const command = ps(['-p', String(pid), '-o', 'command=']);
+  const port = String(new URL(url).port);
+  return command.includes(`127.0.0.1:${port}/`) || command.includes(`127.0.0.1:${port} `);
+}
+
 export function open(url, env = process.env) {
   if (!isMac) throw unsupported();
   const pid = runningPid(env);
@@ -176,6 +196,7 @@ export function open(url, env = process.env) {
     if (Number(record[0]) === pid && record[1] === 'reopen-v1' && isPanel(pid, env)) {
       process.kill(pid, 'SIGUSR1');
     }
+    rememberOwner(url, env);
     return { pid, started: false };
   }
   const { binary } = build(env);
@@ -190,7 +211,7 @@ export function open(url, env = process.env) {
   // winner's published PID, never the PID of a child that lost the lock.
   for (let i = 0; i < 100; i++) {
     const owner = readPid(env);
-    if (isPanel(owner, env)) return { pid: owner, started: owner === child.pid };
+    if (isPanel(owner, env)) { rememberOwner(url, env); return { pid: owner, started: owner === child.pid }; }
     if (!child.pid) break;
     sleep(30);
   }
@@ -199,6 +220,7 @@ export function open(url, env = process.env) {
 
 export function close(env = process.env) {
   if (!isMac) return { closed: false };
+  forgetOwner(env);
   const pid = runningPid(env);
   if (!pid) return { closed: false };
   for (const signal of ['SIGTERM', 'SIGKILL']) {

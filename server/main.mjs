@@ -119,18 +119,29 @@ const background = args.includes('--background');
 const url = `http://127.0.0.1:${port}/`;
 let svc;
 try {
-  svc = await createService({ env: process.env, port }).start({ waitMs: 0 });
+  svc = await createService({ env: process.env, port, hostPid }).start({ waitMs: 0 });
 } catch (error) {
   // Binding the port is the singleton gate even when several plugin hosts start.
   if (background && error.code === 'EADDRINUSE') {
     const found = await probe(url);
     if (!found.ours) throw new Error('端口被其他应用占用');
     if (found.version === packageVersion()) {
+      // A newer magpie host takes over this service before the old one goes:
+      // hand it this host's pid, so the service outlives the host it started
+      // under instead of dying when magpie retires it.
+      const token = await pageToken(url);
+      if (token) {
+        await fetch(new URL('api/host', url), {
+          method: 'POST', signal: AbortSignal.timeout(2000),
+          headers: { 'content-type': 'application/json', 'x-quota-control': token },
+          body: JSON.stringify({ pid: hostPid }),
+        }).catch(() => {});
+      }
       await executeHostOptions(url);
       process.exit(0);
     }
     await takeOver(url, found);
-    svc = await createService({ env: process.env, port }).start({ waitMs: 0 });
+    svc = await createService({ env: process.env, port, hostPid }).start({ waitMs: 0 });
   } else {
     throw error;
   }
@@ -157,23 +168,6 @@ if (wantOpen) {
   // The window outlives this service; make it reload so its old page token
   // does not leave it stuck on "控制凭证已失效".
   console.log('悬浮窗已在运行');
-}
-
-// The service belongs to the magpie that started it: when that process goes,
-// the window and the vendor polling go with it.
-function processMark(pid) {
-  try { return execFileSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 2000 }).trim(); }
-  catch { return ''; }
-}
-if (hostPid) {
-  const mark = processMark(hostPid);
-  const timer = setInterval(() => {
-    let alive = true;
-    try { process.kill(hostPid, 0); } catch { alive = false; }
-    const now = alive ? processMark(hostPid) : '';
-    if (!alive || (mark && now && now !== mark)) svc.shutdown('magpie exited').catch(() => {});
-  }, 5000);
-  timer.unref?.();
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

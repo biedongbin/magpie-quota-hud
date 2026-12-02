@@ -27,7 +27,7 @@ function runPage({ service = '', port = undefined } = {}) {
 
 test('the page reaches the service on the port its own option names', async () => {
   assert.equal(await runPage({ port: 4123 }), 'http://127.0.0.1:4123/settings');
-  assert.equal(await runPage(), 'http://127.0.0.1:3479/settings', 'the packaged default');
+  assert.equal(await runPage(), 'http://127.0.0.1:3483/settings', 'the packaged default');
 });
 
 test('the page follows the address magpie web gives it', async () => {

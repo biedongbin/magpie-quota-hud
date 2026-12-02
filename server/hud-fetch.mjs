@@ -22,8 +22,7 @@ function magpiePort() {
   const override = validPort(/(?:^|:)(\d+)$/.exec(addr)?.[1]);
   if (override) return override;
   const home = process.env.HOME || process.env.USERPROFILE || homedir();
-  const base = process.env.MAGPIE_CONFIG_DIR || (process.platform === 'win32' && process.env.APPDATA
-    ? join(process.env.APPDATA, 'magpie') : join(process.env.XDG_CONFIG_HOME || join(home, '.config'), 'magpie'));
+  const base = process.env.MAGPIE_CONFIG_DIR || join(process.env.XDG_CONFIG_HOME || join(home, '.config'), 'magpie');
   return validPort(readJSON(join(base, 'settings.json'))?.port) || 3425;
 }
 

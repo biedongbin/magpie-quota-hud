@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -68,4 +68,23 @@ test('the exported adapter gives the worker success only for fresh, unique numer
   writeFileSync(join(dir, 'providers.json'), JSON.stringify({ providers: [{ id: id.provider }] }));
   assert.match(await line(), /12%/);
   assert.deepEqual([...requests], ['GET /v1/magpie/quotas?kept=1']);
+});
+
+
+test("the adapter finds magpie's folder on every OS, not %APPDATA%", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'qhud-adapter-win-'));
+  copyFileSync(new URL('../server/hud-fetch.mjs', import.meta.url), join(dir, 'fetch.mjs'));
+  copyFileSync(new URL('../server/quotas.mjs', import.meta.url), join(dir, '.magpie-quotas.mjs'));
+  const id = { provider: 'p', name: 'Plan', kind: 'plan', user: 'a' };
+  writeFileSync(join(dir, 'account.json'), JSON.stringify({ ...id, slug: slugFor(id) }));
+  const api = createServer((req, res) => res.end(JSON.stringify({ data: [{ ...id, readAt: new Date().toISOString(), windows: [{ name: 'Month', used: 12 }] }] })));
+  await new Promise((resolve) => api.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { api.closeAllConnections(); await new Promise((done) => api.close(done)); rmSync(dir, { recursive: true, force: true }); });
+  const config = join(dir, '.config', 'magpie');
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, 'settings.json'), JSON.stringify({ port: api.address().port }));
+  const env = { ...process.env, HOME: dir, XDG_CONFIG_HOME: join(dir, '.config'), XDG_CACHE_HOME: dir,
+    APPDATA: join(dir, 'appdata-should-not-be-used'), MAGPIE_CONFIG_DIR: undefined, MAGPIE_ADDR: undefined };
+  const out = JSON.parse((await exec(process.execPath, [join(dir, 'fetch.mjs')], { env })).stdout);
+  assert.deepEqual(out, { windows: [{ label: 'Month', used_percentage: 12 }] });
 });

@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Quota windows for every Magpie account in a floating macOS window and in Claude Code's status line",
   "type": "module",
   "main": "index.js",
@@ -45,7 +45,7 @@
     "options": {
       "command": "",
       "at": 0,
-      "port": 3479
+      "port": 3483
     },
     "page": {
       "title": "Quota HUD",
@@ -55,7 +55,7 @@
       },
       "file": "page/index.html",
       "service": {
-        "port": 3479,
+        "port": 3483,
         "option": "port"
       },
       "icon": "page/icon.svg"

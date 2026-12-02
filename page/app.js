@@ -3,7 +3,7 @@
     await magpie.ready;
     // In magpie web the bridge gives the service through magpie; in the desktop
     // window it is loopback, on the port this plugin's own option names.
-    let port = 3479;
+    let port = 3483;
     try { port = Number((await magpie.options.get())?.port) || port; } catch { /* first run */ }
     const base = new URL(magpie.service || `http://127.0.0.1:${port}/`, location.href);
     if (!base.pathname.endsWith('/')) base.pathname += '/';

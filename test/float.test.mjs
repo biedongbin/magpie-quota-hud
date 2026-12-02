@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { binaryPath, build, close, ensureLauncher, launcherPath, open, readPid, runningPid, sourcePath, status } from '../server/float.mjs';
+import { binaryPath, build, close, ensureLauncher, launcherPath, open, ownedBy, readPid, runningPid, sourcePath, status } from '../server/float.mjs';
 import { stateDir } from '../server/paths.mjs';
 
 const mac = { skip: process.platform !== 'darwin' && 'macOS only' };
@@ -196,3 +196,15 @@ int main(int argc, const char *argv[]) {
   return 0;
 }
 `;
+
+
+test('a panel belongs to the service that opened it', (t) => {
+  const env = sandbox(t);
+  mkdirSync(stateDir(env), { recursive: true });
+  const mine = 'http://127.0.0.1:3483/';
+  const other = 'http://127.0.0.1:3999/';
+  writeFileSync(join(stateDir(env), 'float.owner'), mine);
+  assert.equal(ownedBy(mine, env), true);
+  assert.equal(ownedBy('http://127.0.0.1:3483', env), true, 'a trailing slash does not matter');
+  assert.equal(ownedBy(other, env), false, 'another service must not close this window');
+});

@@ -29,7 +29,7 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 
 ### What the plugin asks of your computer
 
-- **Its own loopback service.** The page talks to `127.0.0.1:3479` (the plugin's `port` option moves it); every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name, version and service pid — never a reading.
+- **Its own loopback service.** The page talks to `127.0.0.1:3483` (the plugin's `port` option moves it); every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name, version and service pid — never a reading.
 - **It stops when you stop it.** The service checks Magpie's plugin list; switched off or removed in Magpie, it closes the floating window, stops its timers, closes the port, and exits. A list that cannot be read stops it after ten minutes, so a removed plugin cannot keep polling vendors either.
 - **State lives in the plugin.** Settings and the HUD export record are kept in the plugin's own directory (`.state/`), not in Magpie's config folder. An upgrade from 0.6.x moves the old folder once.
 - **Nothing is created unasked.** The `Magpie 额度悬浮窗` launcher in your Applications folder is opt-in, from the plugin page; the plugin never writes to Claude Code without the export button, and the status line only reads Magpie's kept readings.

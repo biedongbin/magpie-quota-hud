@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { chmodSync, createReadStream, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { magpieUI } from './magpie-ui.mjs';
@@ -23,7 +24,7 @@ for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
   assets.set(`/static/logos/${provider}.png`, [`logos/${provider}.png`, 'image/png']);
 }
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-export const defaultPort = 3479;
+export const defaultPort = 3483;
 
 function invalid(message, status = 400) {
   return Object.assign(new Error(message), { httpStatus: status });
@@ -80,12 +81,33 @@ export async function doExport(env, mode, requested) {
   return { ...report, hud: hudStatus({ env }) };
 }
 
-export function createService({ env = process.env, port = Number(env.QHUD_PORT) || defaultPort } = {}) {
+export function createService({ env = process.env, port = Number(env.QHUD_PORT) || defaultPort, hostPid = 0 } = {}) {
   const controlToken = randomBytes(32).toString('hex');
   const accountRevision = () => accountStatusRevision(env);
   let sourcePort = magpiePort(env);
   let snapshot = { at: 0, accounts: cachedReadings(env, sourcePort), error: '' };
   let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0, stopping = false, unknownSince = 0;
+  // Every magpie host that called in. magpie restarts its host on any plugin
+  // change, and the new host must hand its pid over before the old one goes,
+  // so the service follows the newest host instead of dying with the first.
+  const hosts = new Map();
+  const hostAlive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  const hostMark = pid => {
+    try { return execFileSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 2000 }).trim(); }
+    catch { return ''; }
+  };
+  function registerHost(pid) {
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid || !hostAlive(pid)) return false;
+    hosts.set(pid, hostMark(pid));
+    return true;
+  }
+  function checkHosts() {
+    if (!hosts.size) return;
+    for (const [pid, mark] of hosts) {
+      if (!hostAlive(pid) || (mark && hostMark(pid) !== mark)) hosts.delete(pid);
+    }
+    if (!hosts.size) shutdown('magpie exited').catch(() => {});
+  }
   async function fetchAccounts(fresh) {
     const port = magpiePort(env);
     const revision = accountRevision();
@@ -141,7 +163,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     if (stopping) return;
     stopping = true;
     console.error('[quota-hud] stopping:', reason);
-    try { float.close(env); } catch { /* already gone */ }
+    try { if (float.ownedBy(service.url, env)) float.close(env); } catch { /* already gone */ }
     clearInterval(watchdog);
     clearInterval(autoTimer);
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
@@ -306,6 +328,10 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         const state = await payload();
         return json(res, 200, { float: state.float, state });
       }
+      case '/api/host': {
+        if (!registerHost(Number(body.pid))) throw invalid('无效的宿主进程。');
+        return json(res, 200, { hosts: hosts.size });
+      }
       case '/api/launcher': {
         if (typeof body.create !== 'boolean') throw invalid('需要指定是否创建启动器。');
         try {
@@ -352,7 +378,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     } catch (e) { console.error('[quota-hud] 恢复悬浮窗失败', e.message); }
   }
   const service = {
-    server, port, url: `http://127.0.0.1:${port}/`, accounts, maintain, controlToken, checkLifecycle, shutdown,
+    server, port, url: `http://127.0.0.1:${port}/`, accounts, maintain, controlToken, checkLifecycle, shutdown, registerHost,
     async start({ waitMs = 45_000 } = {}) {
       const until = Date.now() + waitMs;
       for (;;) {
@@ -374,12 +400,14 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       // have touched the previous release's state.
       try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
       try { chmodSync(stateDir(env), 0o700); } catch { /* best effort */ }
+      if (hostPid) registerHost(hostPid);
       restore();
       watchdog = setInterval(restore, 30_000);
       watchdog.unref?.();
       // One tick: stop if the plugin is gone, otherwise consider a refresh.
       autoTimer = setInterval(() => { if (checkLifecycle() === 'on') maintain().catch(() => {}); }, 30_000);
       autoTimer.unref?.();
+      if (hostPid) { const timer = setInterval(checkHosts, 5000); timer.unref?.(); }
       return service;
     },
     async stop() {

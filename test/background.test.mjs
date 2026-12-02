@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,7 +123,55 @@ test('the page service option moves the port', async t => {
     try { health = await (await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(500) })).json(); if (health.version) break; } catch {}
     await new Promise(r => setTimeout(r, 100));
   }
-  assert.equal(health.version, '0.9.0');
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(health.version, version);
   if (health.servicePid) { try { process.kill(health.servicePid, 'SIGTERM'); } catch {} }
   await service;
+});
+
+
+test('a new host takes the service over before the old one goes', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quota-handover-'));
+  mkdirSync(join(dir, 'magpie'), { recursive: true });
+  mkdirSync(join(dir, 'state'), { recursive: true });
+  const allocator = createServer();
+  await new Promise(r => allocator.listen(0, '127.0.0.1', r));
+  const port = allocator.address().port;
+  await new Promise(r => allocator.close(r));
+  writeFileSync(join(dir, 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: process.cwd(), options: { port } }] }));
+  const env = { ...process.env, HOME: dir, MAGPIE_CONFIG_DIR: join(dir, 'magpie'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), QHUD_STATE_DIR: join(dir, 'state'), MAGPIE_ADDR: '127.0.0.1:1' };
+  delete env.QHUD_PORT;
+  const entry = fileURLToPath(new URL('../index.js', import.meta.url));
+  const holder = () => spawn(process.execPath, ['--input-type=module', '-e', `const p=await import(${JSON.stringify(entry)});p.default.server({},{port:${port}});await new Promise(r=>setTimeout(r,60000));`], { env, stdio: 'ignore' });
+  const a = holder(); const b = holder();
+  t.after(() => { for (const child of [a, b]) { try { child.kill('SIGKILL'); } catch {} } });
+  const up = async () => { try { return Boolean((await (await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(600) })).json()).version); } catch { return false; } };
+  for (let i = 0; i < 80 && !(await up()); i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(await up(), true, 'the first host serves');
+  a.kill('SIGKILL');
+  await new Promise(r => setTimeout(r, 7000));
+  assert.equal(await up(), true, 'the second host keeps the service alive');
+  b.kill('SIGKILL');
+  let down = false;
+  for (let i = 0; i < 40; i++) { if (!(await up())) { down = true; break; } await new Promise(r => setTimeout(r, 500)); }
+  assert.equal(down, true, 'with every host gone the service ends');
+});
+
+test("a command's host, handed a free port, starts no second service", async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quota-command-'));
+  mkdirSync(join(dir, 'magpie'), { recursive: true });
+  mkdirSync(join(dir, 'state'), { recursive: true });
+  const allocator = createServer();
+  await new Promise(r => allocator.listen(0, '127.0.0.1', r));
+  const free = allocator.address().port;
+  await new Promise(r => allocator.close(r));
+  writeFileSync(join(dir, 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: process.cwd(), options: { port: 3483 } }] }));
+  const env = { ...process.env, HOME: dir, MAGPIE_CONFIG_DIR: join(dir, 'magpie'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), QHUD_STATE_DIR: join(dir, 'state'), MAGPIE_ADDR: '127.0.0.1:1' };
+  delete env.QHUD_PORT;
+  const entry = fileURLToPath(new URL('../index.js', import.meta.url));
+  await exec(process.execPath, ['--input-type=module', '-e', `const p=await import(${JSON.stringify(entry)});await p.default.server({},{port:${free}});`], { env, timeout: 8000 }).catch(() => {});
+  await new Promise(r => setTimeout(r, 1200));
+  let listening = false;
+  try { await fetch(`http://127.0.0.1:${free}/health`, { signal: AbortSignal.timeout(600) }); listening = true; } catch {}
+  assert.equal(listening, false, 'nothing listens on the command host\'s port');
 });
