@@ -25,7 +25,7 @@ test('the plugin is found by its npm name, its versioned spec, or its directory'
 
 test('on, off, absent and an unreadable list are told apart', () => {
   const { env } = sandbox();
-  assert.equal(pluginState(env), 'absent', 'no list at all means magpie (and the plugin) is gone');
+  assert.equal(pluginState(env), 'unknown', 'no list where we looked is not proof of removal');
   writePlugins(env, [{ spec: 'magpie-quota-hud@0.7.0' }]);
   assert.equal(pluginState(env), 'on');
   writePlugins(env, [{ spec: 'magpie-quota-hud@0.7.0', off: true }]);
@@ -45,7 +45,7 @@ test('every supported install form keeps the plugin on, and a foreign spec is no
     assert.equal(pluginState(env), 'on', spec);
   }
   writePlugins(env, [{ spec: 'github:someone/else' }]);
-  assert.equal(pluginState(env), 'absent');
+  assert.equal(pluginState(env), 'absent', 'a list that was read and lacks the plugin is removal');
 });
 
 test('the exact path entry decides when the same plugin is listed twice', () => {

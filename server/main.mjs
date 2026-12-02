@@ -21,14 +21,20 @@ const packageVersion = () => JSON.parse(readFileSync(new URL('../package.json', 
 import { isMac } from './paths.mjs';
 
 const args = process.argv.slice(2);
+const optionIndex = args.indexOf('--host-options');
+const hostOptions = optionIndex >= 0 ? JSON.parse(args[optionIndex + 1] || '{}') : {};
 const portFlag = args.indexOf('--port');
-const port = portFlag >= 0 ? Number(args[portFlag + 1]) : Number(process.env.QHUD_PORT) || defaultPort;
+// The page's service option moves the port; the CLI and QHUD_PORT still win
+// for development, and the package default is the last resort.
+const port = portFlag >= 0 ? Number(args[portFlag + 1])
+  : Number(process.env.QHUD_PORT) || Number(hostOptions.port) || defaultPort;
+const hostPidFlag = args.indexOf('--host-pid');
+const hostPid = hostPidFlag >= 0 ? Number(args[hostPidFlag + 1]) : 0;
 const wantOpen = args.includes('--open');
 
 async function executeHostOptions(url) {
-  const optionIndex = args.indexOf('--host-options');
 if (optionIndex >= 0) {
-  const options = JSON.parse(args[optionIndex + 1] || '{}');
+  const options = hostOptions;
   await runCommand({ env: process.env, options, state: load(), url, save,
     floats: { open: openWindow, close: closeWindow },
     browser(url) { const child = spawn(isMac ? 'open' : 'xdg-open', [url], { detached: true, stdio: 'ignore' }); child.on('error', e => console.error(e.message)); child.unref(); },
@@ -151,6 +157,23 @@ if (wantOpen) {
   // The window outlives this service; make it reload so its old page token
   // does not leave it stuck on "控制凭证已失效".
   console.log('悬浮窗已在运行');
+}
+
+// The service belongs to the magpie that started it: when that process goes,
+// the window and the vendor polling go with it.
+function processMark(pid) {
+  try { return execFileSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 2000 }).trim(); }
+  catch { return ''; }
+}
+if (hostPid) {
+  const mark = processMark(hostPid);
+  const timer = setInterval(() => {
+    let alive = true;
+    try { process.kill(hostPid, 0); } catch { alive = false; }
+    const now = alive ? processMark(hostPid) : '';
+    if (!alive || (mark && now && now !== mark)) svc.shutdown('magpie exited').catch(() => {});
+  }, 5000);
+  timer.unref?.();
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

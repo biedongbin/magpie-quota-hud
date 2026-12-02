@@ -15,8 +15,9 @@ export function home(env = process.env) {
 }
 
 export function magpieDir(env = process.env) {
+  // magpie's own appdir.Config(): a portable copy, else $XDG_CONFIG_HOME/magpie,
+  // else ~/.config/magpie — on Windows and Linux too.
   if (env.MAGPIE_CONFIG_DIR) return env.MAGPIE_CONFIG_DIR;
-  if (process.platform === 'win32' && env.APPDATA) return join(env.APPDATA, 'magpie');
   const base = env.XDG_CONFIG_HOME || join(home(env), '.config');
   return join(base, 'magpie');
 }

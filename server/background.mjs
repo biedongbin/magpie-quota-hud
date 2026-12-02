@@ -11,7 +11,8 @@ export function startBackground(options = {}, env = process.env) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const fd = openSync(join(dir, 'service.log'), 'a', 0o600);
   try {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('./main.mjs', import.meta.url)), '--background', '--host-options', JSON.stringify(options)], {
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./main.mjs', import.meta.url)), '--background',
+      '--host-pid', String(process.pid), '--host-options', JSON.stringify(options)], {
       env, detached: true, stdio: ['ignore', fd, fd],
     });
     child.on('error', error => console.error('[quota-hud]', error.message));

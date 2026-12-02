@@ -1,7 +1,7 @@
 // Whether magpie still has this plugin switched on. The host may start the
 // service in the background, so without this a plugin turned off or removed
 // would keep a window on screen and keep asking magpie to poll vendors.
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { magpieDir, packageName, pluginRoot } from './paths.mjs';
 
@@ -47,15 +47,16 @@ export function matchesSpec(spec, env = process.env) {
 }
 
 // pluginState is "on" (still installed and switched on), "off" (switched
-// off), "absent" (magpie has no such plugin any more) or "unknown" (the list
-// is there but cannot be read). A missing list counts as absent: magpie
-// writes it atomically, and the plugin is gone with magpie.
+// off), "absent" (magpie's list is there and has no such plugin) or "unknown"
+// (the list cannot be read, or is not where this copy of magpie keeps it — a
+// portable magpie, for one). Only a list that was read and lacks the plugin
+// counts as removed.
 export function pluginState(env = process.env) {
   let source;
   try {
     source = readFileSync(join(magpieDir(env), 'plugins.json'), 'utf8');
   } catch {
-    return existsSync(magpieDir(env)) ? 'absent' : 'absent';
+    return 'unknown';
   }
   let list;
   try { list = JSON.parse(source); } catch { return 'unknown'; }

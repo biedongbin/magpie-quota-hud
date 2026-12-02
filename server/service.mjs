@@ -23,7 +23,7 @@ for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
   assets.set(`/static/logos/${provider}.png`, [`logos/${provider}.png`, 'image/png']);
 }
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-export const defaultPort = 3477;
+export const defaultPort = 3479;
 
 function invalid(message, status = 400) {
   return Object.assign(new Error(message), { httpStatus: status });
@@ -148,16 +148,13 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     if (env.QHUD_NO_EXIT !== '1') process.exit(0);
   }
 
-  // A list that cannot be read is not proof the plugin was removed, but it
-  // must not be an unlimited licence to keep polling either.
-  function checkLifecycle(now = Date.now()) {
+  // "unknown" (an unreadable list, or a portable magpie whose folder this is
+  // not) is not proof of removal; the host watchdog ends the service with
+  // magpie itself. Only a list that was read and lacks the plugin stops it.
+  function checkLifecycle() {
     const state = pluginState(env);
     if (state === 'on') { unknownSince = 0; return state; }
-    if (state === 'unknown') {
-      unknownSince ||= now;
-      if (now - unknownSince > 10 * 60_000) shutdown('plugin list unreadable for 10 minutes').catch(() => {});
-      return state;
-    }
+    if (state === 'unknown') return state;
     shutdown(`plugin ${state}`).catch(() => {});
     return state;
   }

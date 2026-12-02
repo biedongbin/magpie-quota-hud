@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Quota windows for every Magpie account in a floating macOS window and in Claude Code's status line",
   "type": "module",
   "main": "index.js",
@@ -11,14 +11,14 @@
     "index.js",
     "server",
     "web",
-    "web/icon.svg",
     "helper",
     "docs/floating-styles.png",
     "README.md",
     "README.zh-CN.md",
     "LICENSE",
     "page",
-    "docs/architecture.md"
+    "docs/architecture.md",
+    "page/icon.svg"
   ],
   "keywords": [
     "magpie",
@@ -44,7 +44,8 @@
     "icon": "https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/web/icon.svg",
     "options": {
       "command": "",
-      "at": 0
+      "at": 0,
+      "port": 3479
     },
     "page": {
       "title": "Quota HUD",
@@ -54,8 +55,10 @@
       },
       "file": "page/index.html",
       "service": {
-        "port": 3477
-      }
+        "port": 3479,
+        "option": "port"
+      },
+      "icon": "page/icon.svg"
     }
   },
   "repository": {
