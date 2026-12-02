@@ -213,7 +213,23 @@ function configuration(tx, dirs) {
   for (const dir of Object.values(dirs)) tx.directory(dir);
   const settings = tx.read(join(dirs.claude, 'settings.json'));
   const envs = tx.read(join(dirs.hud, 'envs.json'));
-  const record = tx.read(join(dirs.state, 'export.json'));
+  let record = tx.read(join(dirs.state, 'export.json'));
+  // A plugin update used to erase this record while Claude kept running our
+  // wrapper. The wrapper's own state still knows the original command and the
+  // exported accounts, so recover from it instead of reporting "not applied".
+  if (!record.mode && String(settings.statusLine?.command || '').includes(wrapperName)) {
+    const state = tx.read(join(dirs.hud, wrapperState));
+    if (usesWrapper(state.mode) && Array.isArray(state.accounts)) {
+      record = {
+        ...record,
+        mode: state.mode,
+        slugs: state.accounts.map(a => a.slug).filter(validSlug),
+        previousStatusline: typeof state.previous === 'string' && state.previous.trim()
+          ? { type: 'command', command: state.previous.trim() } : null,
+        recovered: true,
+      };
+    }
+  }
   for (const field of ['env', 'statusLine']) {
     if (field in settings && !object(settings[field])) throw problem('invalid-settings', `Claude settings.json 的 ${field} 必须是对象。`);
   }
@@ -368,7 +384,8 @@ function legacyAsset(name, file, slug) {
   const text = file.bytes.toString();
   if (name === 'fetch.sh') return text === fetchShell;
   if (name === 'fetch.mjs') return text.startsWith('#!/usr/bin/env node\n// The adapter Claude Code\'s HUD runs for one magpie account:');
-  if (name === wrapperName) return text.startsWith('#!/usr/bin/env node\n// The status line magpie-quota-hud writes');
+  if (name === wrapperName) return text.startsWith('#!/usr/bin/env node') && text.includes('Claude Code supplies its session JSON');
+  if (name === sharedModule) return text.includes('readingsCacheName') && text.includes('quotaConfigDir');
   if (name === wrapperState) return Array.isArray(parseObject(file.bytes, name).accounts);
   if (name === 'account.json') return parseObject(file.bytes, name).slug === slug;
   if (name === `.${slug}-hud-auth.json`) return parseObject(file.bytes, name).key === `magpie-${slug}`;
@@ -490,7 +507,7 @@ function changeHud({ accounts, mode, env, now, dirs }) {
   }
   const envsPath = join(dirs.hud, 'envs.json');
   const createdEnvs = record.createdEnvs === true || (!tx.inspect(envsPath) && entries.length > 0);
-  if (JSON.stringify(envs) !== originalEnvs) tx.set(envsPath, createdEnvs && !Object.keys(envs).length ? null : json(envs));
+  if (JSON.stringify(envs) !== originalEnvs) tx.set(envsPath, createdEnvs && !Object.keys(envs).length ? null : json(envs), 0o600);
 
   let previousStatusline = null;
   // Both wrapper modes preserve the original HUD; replace only changes its quota section.

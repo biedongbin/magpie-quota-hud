@@ -2,13 +2,13 @@
 <p align="center">Keep your AI quota windows visible on macOS — on your desktop and in Claude Code.</p>
 <p align="center"><strong>0.7.0</strong> · macOS floating window · Magpie plugin · <a href="README.zh-CN.md">简体中文</a></p>
 
-[![Magpie Quota HUD demo poster](docs/videos/magpie-quota-hud-en.jpg)](docs/videos/magpie-quota-hud-en.mp4)
+[![Magpie Quota HUD demo poster](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-en.jpg)](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-en.mp4)
 
-**[Watch / download the English demo](docs/videos/magpie-quota-hud-en.mp4)** · [中文演示](docs/videos/magpie-quota-hud-zh-CN.mp4)
+**[Watch / download the English demo](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-en.mp4)** · [中文演示](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
 The videos show version 0.5.0; since 0.5.1, replacement preserves non-quota HUD output. Quota numbers are only as new as Magpie’s own vendor poll. The plugin never hides that: it shows when a reading was taken and marks old ones. Set **自动刷新额度** (automatic refresh) to have it ask Magpie to poll on your behalf.
 
-The status line reads the gateway with a 1.1-second budget, runs alongside the original command, and falls back to its most recent successful read — not the export-time snapshot — when the gateway is unreachable. The plugin service republishes that last-good read on every poll, so a successful refresh is never forgotten. The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](docs/video-source/README.md).
+The status line reads the gateway with a 1.1-second budget, runs alongside the original command, and falls back to its most recent successful read — not the export-time snapshot — when the gateway is unreachable. The plugin service republishes that last-good read on every poll, so a successful refresh is never forgotten. The silent demos animate actual plugin screenshots captured with isolated fictional accounts. English and Chinese captions explain the current Chinese UI. [Video sources and verification](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/video-source/README.md).
 
 Magpie Quota HUD turns the quota readings already held by your local Magpie gateway into a floating overview and an optional Claude Code status line. Choose the accounts you want, arrange their order, and keep every supported usage window in view.
 
@@ -29,8 +29,8 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 
 ### What the plugin asks of your computer
 
-- **Its own loopback service.** The page talks to `127.0.0.1:3477`; every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name and nothing else.
-- **It stops when you stop it.** The service checks Magpie's plugin list; switched off or removed in Magpie, it closes the floating window, stops its timers, closes the port, and exits. Nothing keeps polling vendors after the plugin is gone.
+- **Its own loopback service.** The page talks to `127.0.0.1:3477`; every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name, version and service pid — never a reading.
+- **It stops when you stop it.** The service checks Magpie's plugin list; switched off or removed in Magpie, it closes the floating window, stops its timers, closes the port, and exits. A list that cannot be read stops it after ten minutes, so a removed plugin cannot keep polling vendors either.
 - **State lives in the plugin.** Settings and the HUD export record are kept in the plugin's own directory (`.state/`), not in Magpie's config folder. An upgrade from 0.6.x moves the old folder once.
 - **Nothing is created unasked.** The `Magpie 额度悬浮窗` launcher in your Applications folder is opt-in, from the plugin page; the plugin never writes to Claude Code without the export button, and the status line only reads Magpie's kept readings.
 
@@ -66,13 +66,13 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 This requires access to the repository from your environment. Use the local-directory installation when you already have the source.
 
-After installation, keep Magpie running. Open **额度悬浮窗 / Quota HUD** in the sidebar’s **Plugins** group to configure the plugin. The plugin also creates **Magpie 额度悬浮窗** in your user Applications folder; launch it directly or search for it with Spotlight to open or recover the floating window.
+After installation, keep Magpie running. Open **额度悬浮窗 / Quota HUD** in the sidebar’s **Plugins** group to configure the plugin, including the optional **Magpie 额度悬浮窗** launcher in your Applications folder (created only when you ask for it).
 
 ## Use the floating window
 
 In the plugin settings, use **悬浮窗** (Floating window) to open or close the panel. Choose **显示样式** (Layout), set **读取额度间隔** (Reading interval) to 30 seconds, 1 minute, 2 minutes, or 5 minutes, then choose accounts and save with **保存显示选择**. **自动显示全部账号** automatically includes all eligible accounts; manual selection lets you control the order.
 
-![The same sample readings in all four floating layouts](docs/floating-styles.png)
+![The same sample readings in all four floating layouts](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
 
 | Layout | Presentation |
 | --- | --- |
@@ -95,7 +95,7 @@ In **Claude Code 状态栏** (Claude Code status line), select accounts and use 
 | **创建额度状态栏 · Create quota status line** | Creates a quota status line when none is configured. |
 | **恢复原状态栏 · Restore original status line** | Restores the configuration from before integration, whether you used append or replace. |
 
-Writing an integration requires the Magpie gateway to be reachable and the selected account identities to remain available and unique. Backups are kept under `quota-hud/backups/` in Magpie’s configuration directory. The Claude configuration directory override, `CLAUDE_CONFIG_DIR`, is supported.
+Writing an integration requires the Magpie gateway to be reachable and the selected account identities to remain available and unique. State (settings, the export record and backups) lives in the plugin’s own directory, `~/.local/state/magpie-quota-hud` (`$XDG_STATE_HOME` when set), so updating the plugin does not lose it. The Claude configuration directory override, `CLAUDE_CONFIG_DIR`, is supported.
 
 Accounts disabled in Magpie disappear from the floating window and both account pickers. Exported status-line output also checks local account status. Re-enabling an account does not require reinstalling the plugin. Local status filtering does not infer the status of accounts supplied by a remote Magpie instance.
 
@@ -110,7 +110,7 @@ Regular polling and Claude Code rendering read **gateway-kept quotas** at `/v1/m
 
 ## Design and requirements
 
-What the plugin promises, how the service is secured and torn down, where state lives, and what the status line may replace: [docs/architecture.md](docs/architecture.md).
+What the plugin promises, how the service is secured and torn down, where state lives, and what the status line may replace: [docs/architecture.md](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/architecture.md).
 
 ## Development and verification
 

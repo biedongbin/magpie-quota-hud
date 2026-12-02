@@ -309,6 +309,20 @@ test('replace upgrades a verified older wrapper and protects edits in either wra
   f.off();
 });
 
+test('a lost export record is recovered from the wrapper and still restores the original', t => {
+  const f = fixture(t, { runtime: [], withEntries: false, settings: { statusLine: { type: 'command', command: 'echo origin', padding: 7 } } });
+  f.write('replace', [a, b]);
+  assert.equal(f.status().mode, 'replace');
+  // A plugin update erased the state directory.
+  fs.rmSync(f.state, { recursive: true, force: true });
+  const recovered = f.status();
+  assert.equal(recovered.mode, 'replace', 'the wrapper still says what is applied');
+  assert.deepEqual(recovered.selected, [a.slug, b.slug]);
+  f.off();
+  assert.deepEqual(get(f.settingsPath), f.initial, 'the original status line comes back exactly');
+  for (const file of ['.magpie-statusline.mjs', '.magpie-statusline.json', '.magpie-quotas.mjs']) assert.ok(!fs.existsSync(join(f.hud, file)));
+});
+
 test('unowned wrapper files and commands containing the wrapper basename survive export/removal', (t) => {
   const f = fixture(t, { settings: { statusLine: { type: 'command', command: 'node /unrelated/.magpie-statusline.mjs' } } });
   fs.writeFileSync(join(f.hud, '.magpie-statusline.mjs'), 'owner is another plugin');

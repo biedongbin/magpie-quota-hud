@@ -2,13 +2,13 @@
 <p align="center">让 AI 额度常驻眼前——在 macOS 桌面与 Claude Code 底部查看各个用量周期。</p>
 <p align="center"><strong>0.7.0</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
 
-[![Magpie 额度悬浮窗中文演示封面](docs/videos/magpie-quota-hud-zh-CN.jpg)](docs/videos/magpie-quota-hud-zh-CN.mp4)
+[![Magpie 额度悬浮窗中文演示封面](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.jpg)](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
-**[观看 / 下载中文演示](docs/videos/magpie-quota-hud-zh-CN.mp4)** · [English demo](docs/videos/magpie-quota-hud-en.mp4)
+**[观看 / 下载中文演示](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.mp4)** · [English demo](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-en.mp4)
 
 视频展示 0.5.0；0.5.1 起替换操作会保留原 HUD 的非额度内容。额度数字只能和 Magpie 自己那次查询一样新。插件不会掩盖这一点：它显示读数时间，并标出旧读数。把 **自动刷新额度** 设为 5 分钟等间隔，插件就会替你请求 Magpie 查询服务商。
 
-状态栏用 1.1 秒预算读取网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照；插件服务每次轮询成功也会刷新这份缓存，因此成功刷新的读数不会被丢掉。演示使用隔离的虚构账号采集真实插件界面，再制作无声截图动效。中英文版本分别配有对应语言字幕，展示当前中文界面。[制作源文件与验证记录](docs/video-source/README.md)。
+状态栏用 1.1 秒预算读取网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照；插件服务每次轮询成功也会刷新这份缓存，因此成功刷新的读数不会被丢掉。演示使用隔离的虚构账号采集真实插件界面，再制作无声截图动效。中英文版本分别配有对应语言字幕，展示当前中文界面。[制作源文件与验证记录](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/video-source/README.md)。
 
 Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其呈现在桌面悬浮窗与可选的 Claude Code 状态栏中。选择需要关注的账号、调整顺序，就能随时看到各个受支持周期的已用百分比。
 
@@ -29,8 +29,8 @@ Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其�
 
 ### 插件会动到什么
 
-- **自己的本机服务**：页面访问 `127.0.0.1:3477`；所有 `/api/*` 路由都要求一次性令牌，只有插件自己的页面（在 HTML 里）拿得到。`/health` 只回答应用名，不含任何读数。
-- **随插件停止**：服务会检查 Magpie 的插件列表；在 Magpie 中关闭或移除插件后，它会关闭悬浮窗、停止定时任务、关闭端口并退出，不会在插件移除后继续轮询服务商。
+- **自己的本机服务**：页面访问 `127.0.0.1:3477`；所有 `/api/*` 路由都要求一次性令牌，只有插件自己的页面（在 HTML 里）拿得到。`/health` 只回答应用名、版本与进程号，不含任何读数。
+- **随插件停止**：服务会检查 Magpie 的插件列表；在 Magpie 中关闭或移除插件后，它会关闭悬浮窗、停止定时任务、关闭端口并退出，列表持续不可读超过十分钟也会停止，因此插件被移除后同样不会继续轮询。
 - **状态放在插件自己目录**：设置与 HUD 导出的记录保存在插件的 `.state/`，不占用 Magpie 的配置目录；从 0.6.x 升级时会自动迁移一次。
 - **不擅自创建东西**：`Magpie 额度悬浮窗` 启动器改为在插件页按需创建；不点导出就不会写入 Claude Code，状态栏只读取 Magpie 已保存的读数。
 
@@ -66,13 +66,13 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 此方式需要当前环境能够访问该仓库；本地目录安装适用于已经下载好的源码。
 
-安装后保持 Magpie 运行，在侧边栏 **Plugins** 分组中打开 **额度悬浮窗 / Quota HUD**。插件也会在用户的「应用程序」目录创建 **Magpie 额度悬浮窗** 启动器；双击它，或通过 Spotlight 搜索同名应用，即可打开或找回悬浮窗。
+安装后保持 Magpie 运行，在侧边栏 **Plugins** 分组中打开 **额度悬浮窗 / Quota HUD**。如需在「应用程序」目录放一个 **Magpie 额度悬浮窗** 启动器（可用 Spotlight 打开或找回窗口），在插件页点「创建启动器」；插件不会自动创建。
 
 ## 使用悬浮窗
 
 在插件设置的 **悬浮窗** 区域打开或关闭窗口。通过 **显示样式** 切换布局，将 **读取额度间隔** 设为 30 秒、1 分钟、2 分钟或 5 分钟。选择账号并调整顺序后，点击 **保存显示选择**。勾选 **自动显示全部账号** 可自动纳入所有符合条件的账号；手动选择时可以自行控制顺序。
 
-![同一组演示读数在四种悬浮样式中的效果](docs/floating-styles.png)
+![同一组演示读数在四种悬浮样式中的效果](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
 
 | 样式 | 展示方式 |
 | --- | --- |
@@ -95,7 +95,7 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 | **创建额度状态栏** | 尚未配置状态栏时，创建一个额度状态栏。 |
 | **恢复原状态栏** | 无论此前使用追加还是覆盖，都恢复接入前的配置。 |
 
-写入接入配置时，Magpie 网关必须可访问，所选账号的身份也必须仍然可用且唯一。原配置备份位于 Magpie 配置目录的 `quota-hud/backups/`。支持通过 `CLAUDE_CONFIG_DIR` 指定 Claude 配置目录。
+写入接入配置时，Magpie 网关必须可访问，所选账号的身份也必须仍然可用且唯一。设置、导出记录与备份都放在插件自己的目录 `~/.local/state/magpie-quota-hud`（设置了 `$XDG_STATE_HOME` 时用该目录），更新插件不会丢失。支持通过 `CLAUDE_CONFIG_DIR` 指定 Claude 配置目录。
 
 在 Magpie 中停用的本机账号会从悬浮窗与两个账号选择列表中隐藏，导出的状态栏也会检查本机启停状态。重新启用无需重装插件。本机状态过滤不会推断远端 Magpie 实例所提供账号的启停状态。
 
@@ -110,7 +110,7 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 ## 设计与需求
 
-插件的承诺、服务的安全与退出方式、状态存放位置、状态栏可以替换什么，都写在 [docs/architecture.md](docs/architecture.md)。
+插件的承诺、服务的安全与退出方式、状态存放位置、状态栏可以替换什么，都写在 [docs/architecture.md](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/architecture.md)。
 
 ## 开发与验证
 

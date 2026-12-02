@@ -199,7 +199,8 @@ test('replace preserves the original HUD session/tools/costs and substitutes onl
     assert.match(plain, /Tools read 2/); assert.match(plain,/Agents idle/); assert.match(plain,/Cost Month \$3.00/);
     assert.match(plain, /ZCode.*5h \[█+░+\] 62% \(3h/);
     assert.match(plain, /周 \[█+░*\] 91%/);
-    assert.doesNotMatch(plain,/Old account|10%|Must not replace original header/);
+    assert.match(plain, /Old account/, 'a label beside the quota is not quota itself');
+    assert.doesNotMatch(plain, /10%|Must not replace original header/);
     assert.ok(plain.split('\n').length>=4);
   } finally { data=[quota]; removeHud({env}); }
 });
@@ -289,6 +290,43 @@ test('a cache published by the service keeps the raw gateway shape the renderer 
     assert.match(plain, /离线/);
     assert.doesNotMatch(plain, /7小时前/);
   } finally { removeHud({ env }); }
+});
+
+test('replacing quota keeps model, directory, context and cost whatever the separator', async () => {
+  const separator = join(sandbox, 'separator.mjs');
+  const cases = {
+    pipes: 'Sonnet | my-project | 5h 82% | Cost $3.00',
+    dots: 'Sonnet · my-project · ctx 45% · 5h 82% · Cost $3.00',
+    ansi: 'Sonnet\x1b[2m|\x1b[0mmy-project\x1b[2m|\x1b[0m5h 82%',
+    counts: 'Sonnet | my-project | retries 3/10',
+  };
+  for (const [name, text] of Object.entries(cases)) {
+    writeFileSync(separator, `process.stdout.write(${JSON.stringify(text)});`);
+    writeFileSync(join(claude, 'settings.json'), JSON.stringify({ statusLine: { type: 'command', command: `${JSON.stringify(process.execPath)} ${JSON.stringify(separator)}` } }));
+    data = [{ ...quota, windows: [{ name: '5 hours', used: 62 }] }];
+    exportHud({ accounts: describeAll(data), mode: 'replace', env });
+    try {
+      const plain = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env })).replace(/\x1b\[[0-9;]*m/g, '');
+      assert.match(plain, /Sonnet/, `${name}: model kept`);
+      assert.match(plain, /my-project/, `${name}: directory kept`);
+      if (name !== 'counts') assert.match(plain, /Cost|my-project/, `${name}: rest kept`);
+      if (name === 'dots') assert.match(plain, /ctx 45%/, 'context is not a quota window');
+      if (name === 'counts') assert.match(plain, /retries 3\/10/, 'an unrelated count is not a quota window');
+      assert.match(plain, /ZCode/, `${name}: quota replaced`);
+      if (name !== 'counts') assert.doesNotMatch(plain, /82%/, `${name}: old quota segment gone`);
+    } finally { removeHud({ env }); }
+  }
+  data = [quota];
+});
+
+test('a reading older than a day is unknown even while the gateway answers', async () => {
+  data = [{ ...quota, readAt: new Date(Date.now() - 25 * 3600_000).toISOString() }];
+  exportHud({ accounts: describeAll(data), mode: 'replace', env });
+  try {
+    const plain = (await runNode(join(hud, '.magpie-statusline.mjs'), { ...process.env, ...env })).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(plain, /额度未知/);
+    assert.doesNotMatch(plain, /62%|91%/);
+  } finally { data = [quota]; removeHud({ env }); }
 });
 
 test.after(() => new Promise((r) => api.close(r)));

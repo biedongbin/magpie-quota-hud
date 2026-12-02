@@ -25,7 +25,7 @@ test('the plugin is found by its npm name, its versioned spec, or its directory'
 
 test('on, off, absent and an unreadable list are told apart', () => {
   const { env } = sandbox();
-  assert.equal(pluginState(env), 'unknown', 'no list yet');
+  assert.equal(pluginState(env), 'absent', 'no list at all means magpie (and the plugin) is gone');
   writePlugins(env, [{ spec: 'magpie-quota-hud@0.7.0' }]);
   assert.equal(pluginState(env), 'on');
   writePlugins(env, [{ spec: 'magpie-quota-hud@0.7.0', off: true }]);
@@ -34,6 +34,26 @@ test('on, off, absent and an unreadable list are told apart', () => {
   assert.equal(pluginState(env), 'absent');
   writeFileSync(join(env.MAGPIE_CONFIG_DIR, 'plugins.json'), '{ not json');
   assert.equal(pluginState(env), 'unknown', 'a broken list must not stop a service that may be wanted');
+});
+
+test('every supported install form keeps the plugin on, and a foreign spec is not "removed"', () => {
+  const { env } = sandbox();
+  const dir = process.cwd();
+  for (const spec of ['magpie-quota-hud', 'magpie-quota-hud@latest', 'npm:magpie-quota-hud@1.2.3', dir,
+    `file:${dir}`, 'github:biedongbin/magpie-quota-hud']) {
+    writePlugins(env, [{ spec }]);
+    assert.equal(pluginState(env), 'on', spec);
+  }
+  writePlugins(env, [{ spec: 'github:someone/else' }]);
+  assert.equal(pluginState(env), 'absent');
+});
+
+test('the exact path entry decides when the same plugin is listed twice', () => {
+  const { env } = sandbox();
+  writePlugins(env, [{ spec: 'magpie-quota-hud' }, { spec: process.cwd(), off: true }]);
+  assert.equal(pluginState(env), 'off', 'switching off the running install stops it');
+  writePlugins(env, [{ spec: 'magpie-quota-hud', off: true }, { spec: process.cwd() }]);
+  assert.equal(pluginState(env), 'on');
 });
 
 test('state moves out of magpie\'s config folder once, and the old copy is left behind', () => {

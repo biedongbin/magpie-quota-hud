@@ -336,6 +336,7 @@ function accept(next, committed) {
   floatingOrder = floatingOrder.filter(slug => visible.has(slug));
   data = next;
   readError = '';
+  sessionStorage.removeItem('qhud-token-reload');
   showConnection();
   renderOverview();
   renderSettings();
@@ -346,9 +347,15 @@ async function request(path, body) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const res = await fetch(new URL(path, location.href), {
     method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
   });
-  const json = await res.json();
-  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  let json = {};
+  try { json = await res.json(); } catch { /* an empty reply still carries its status */ }
+  if (!res.ok) {
+    const error = new Error(json.error || `HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
   return json;
 }
 function schedule() {
@@ -378,6 +385,13 @@ async function load(fresh = false) {
     }
   } catch (e) {
     if (version === readVersion) {
+      // The service restarted: this page holds the previous process's token.
+      // Reload once to get the new one instead of sitting on a dead view.
+      if (e.status === 403 && !sessionStorage.getItem('qhud-token-reload')) {
+        sessionStorage.setItem('qhud-token-reload', '1');
+        location.reload();
+        return;
+      }
       readError = e.message;
       showConnection();
       renderOverview();
@@ -470,8 +484,8 @@ function fit() {
 }
 async function closeWindow() {
   if (!bridge) return;
-  try { await request('api/float/closed', {}); post({ op: 'close' }); }
-  catch (e) { readError = e.message; showConnection(); }
+  try { await request('api/float/closed', {}); } catch { /* the window still closes */ }
+  post({ op: 'close' });
 }
 $('reveal').onclick = e => {
   reveal();

@@ -9,10 +9,15 @@
 // shows at http://127.0.0.1:<port>/.
 
 import { createService, defaultPort } from './service.mjs';
-import { open as openWindow, close as closeWindow, refreshLauncher, status as floatStatus } from './float.mjs';
+import { close as closeWindow, open as openWindow, refreshLauncher, status as floatStatus } from './float.mjs';
 import { runCommand } from './commands.mjs';
 import { load, save } from './state.mjs';
-import { spawn } from 'node:child_process';
+import { pluginRoot } from './paths.mjs';
+import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+const packageVersion = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 import { isMac } from './paths.mjs';
 
 const args = process.argv.slice(2);
@@ -31,21 +36,98 @@ if (optionIndex >= 0) {
 }
  }
 
+// probe answers who holds the port: our own version, an older release of this
+// plugin, or something else. Old releases (0.6.x) have no /health and answer
+// /api/state without a token.
+async function probe(url) {
+  try {
+    const res = await fetch(new URL('health', url), { signal: AbortSignal.timeout(1500) });
+    if (res.ok) {
+      const body = await res.json();
+      if (body?.application === 'magpie-quota-hud') return { ours: true, version: body.version, pid: body.servicePid };
+      return { ours: false };
+    }
+  } catch { /* not a /health build, or gone */ }
+  try {
+    const res = await fetch(new URL('api/state', url), { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return { ours: false };
+    const body = await res.json();
+    if (body?.application === 'magpie-quota-hud') return { ours: true, version: body.version, pid: body.servicePid, legacy: true };
+  } catch { /* gone */ }
+  return { ours: false };
+}
+
+// Only stop a process that is this plugin's own service, started from this
+// checkout or an installed copy with the same package name.
+function owns(pid, env = process.env) {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
+  try {
+    const command = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8', timeout: 3000 });
+    if (!command.includes('server/main.mjs')) return false;
+    if (command.includes(pluginRoot())) return true;
+    // The previous release may live in another directory (an installed copy,
+    // or a version unpacked by the package manager): its own package.json
+    // still names this plugin.
+    const found = /(\S*)\/server\/main\.mjs/.exec(command);
+    if (!found) return false;
+    try {
+      const dir = found[1];
+      const name = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name;
+      return name === JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).name;
+    } catch { return false; }
+  } catch { return false; }
+}
+
+async function pageToken(url) {
+  try {
+    const html = await (await fetch(url, { signal: AbortSignal.timeout(2000) })).text();
+    return /name="quota-control" content="([a-f0-9]{64})"/.exec(html)?.[1] || '';
+  } catch { return ''; }
+}
+
+// Hand the port over from an older release. 0.7.0+ has /api/shutdown; older
+// ones are stopped by signal, after checking the process is really ours.
+async function takeOver(url, found) {
+  console.error(`[quota-hud] replacing ${found.version || 'older'} service on this port`);
+  if (!found.legacy) {
+    const token = await pageToken(url);
+    const res = await fetch(new URL('api/shutdown', url), {
+      method: 'POST', headers: { 'x-quota-control': token }, signal: AbortSignal.timeout(2000),
+    }).catch(() => null);
+    if (res?.ok) return waitForPort(url);
+  }
+  if (!owns(found.pid)) throw new Error('端口被另一个程序占用，且无法确认它是本插件的旧版本');
+  try { process.kill(found.pid, 'SIGTERM'); } catch { /* already gone */ }
+  return waitForPort(url);
+}
+
+async function waitForPort(url) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if ((await probe(url)).ours === false) return;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  throw new Error('旧版本没有在 15 秒内退出，请关闭 Magpie 后重试');
+}
+
 const background = args.includes('--background');
+const url = `http://127.0.0.1:${port}/`;
 let svc;
 try {
   svc = await createService({ env: process.env, port }).start({ waitMs: 0 });
 } catch (error) {
   // Binding the port is the singleton gate even when several plugin hosts start.
   if (background && error.code === 'EADDRINUSE') {
-    const url = `http://127.0.0.1:${port}/`;
-    const response = await fetch(new URL('health', url), { signal: AbortSignal.timeout(3000) });
-    const state = await response.json();
-    if (state.application !== 'magpie-quota-hud') throw new Error('端口被其他应用占用');
-    await executeHostOptions(url);
-    process.exit(0);
+    const found = await probe(url);
+    if (!found.ours) throw new Error('端口被其他应用占用');
+    if (found.version === packageVersion()) {
+      await executeHostOptions(url);
+      process.exit(0);
+    }
+    await takeOver(url, found);
+    svc = await createService({ env: process.env, port }).start({ waitMs: 0 });
+  } else {
+    throw error;
   }
-  throw error;
 }
 if (isMac) {
   try { refreshLauncher(svc.url); } catch (error) { console.error('[quota-hud]', error.message); }
@@ -65,12 +147,12 @@ if (wantOpen) {
       console.error(e.message);
     }
   }
+} else if (floatStatus(process.env).running) {
+  // The window outlives this service; make it reload so its old page token
+  // does not leave it stuck on "控制凭证已失效".
+  console.log('悬浮窗已在运行');
 }
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, async () => {
-    if (floatStatus(process.env).running && wantOpen) (await import('./float.mjs')).close(process.env);
-    await svc.stop();
-    process.exit(0);
-  });
+  process.on(signal, () => { svc.shutdown(signal).catch(() => {}); });
 }

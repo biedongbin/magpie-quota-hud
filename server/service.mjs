@@ -1,7 +1,7 @@
 // The native panel and its settings read a loopback service in Magpie's host.
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { createReadStream, readFileSync, statSync } from 'node:fs';
+import { chmodSync, createReadStream, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { magpieUI } from './magpie-ui.mjs';
@@ -10,7 +10,7 @@ import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
-import { adoptLegacyState, hudDir, isMac } from './paths.mjs';
+import { adoptLegacyState, hudDir, isMac, stateDir } from './paths.mjs';
 import { pluginState } from './lifecycle.mjs';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -81,12 +81,11 @@ export async function doExport(env, mode, requested) {
 }
 
 export function createService({ env = process.env, port = Number(env.QHUD_PORT) || defaultPort } = {}) {
-  try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
   const controlToken = randomBytes(32).toString('hex');
   const accountRevision = () => accountStatusRevision(env);
   let sourcePort = magpiePort(env);
   let snapshot = { at: 0, accounts: cachedReadings(env, sourcePort), error: '' };
-  let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0, lifecycleTimer, stopping = false;
+  let pendingRead, pendingRefresh, watchdog, exporting = false, autoTimer, lastAutoAt = 0, stopping = false, unknownSince = 0;
   async function fetchAccounts(fresh) {
     const port = magpiePort(env);
     const revision = accountRevision();
@@ -145,18 +144,26 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     try { float.close(env); } catch { /* already gone */ }
     clearInterval(watchdog);
     clearInterval(autoTimer);
-    clearInterval(lifecycleTimer);
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
     if (env.QHUD_NO_EXIT !== '1') process.exit(0);
   }
 
-  function checkLifecycle() {
+  // A list that cannot be read is not proof the plugin was removed, but it
+  // must not be an unlimited licence to keep polling either.
+  function checkLifecycle(now = Date.now()) {
     const state = pluginState(env);
-    if (state === 'off' || state === 'absent') { shutdown(`plugin ${state}`).catch(() => {}); }
+    if (state === 'on') { unknownSince = 0; return state; }
+    if (state === 'unknown') {
+      unknownSince ||= now;
+      if (now - unknownSince > 10 * 60_000) shutdown('plugin list unreadable for 10 minutes').catch(() => {});
+      return state;
+    }
+    shutdown(`plugin ${state}`).catch(() => {});
     return state;
   }
 
   async function maintain(now = Date.now()) {
+    if (pluginState(env) !== 'on') return { refreshed: false, reason: 'plugin-off' };
     const state = loadState(env);
     const interval = Number(state.autoRefreshSeconds);
     if (!Number.isInteger(interval) || interval <= 0) return { refreshed: false, reason: 'off' };
@@ -200,7 +207,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: { ...float.status(env), open: float.status(env).running || state.float.open }, settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
+      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
       launcher: float.launcherStatus(env),
       platform: process.platform, mac: isMac,
     };
@@ -227,7 +234,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     if (path === '/' || path === '/settings' || path === '/index.html') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
       const html = readFileSync(join(webDir, 'index.html'), 'utf8').replace('<head>', `<head><meta name="quota-control" content="${controlToken}">`);
-      const framing = path === '/' ? { 'x-frame-options': 'DENY' }
+      const framing = path === '/' || path === '/index.html' ? { 'x-frame-options': 'DENY' }
         : { 'content-security-policy': "frame-ancestors 'self' wails://localhost http://127.0.0.1:* http://localhost:*" };
       res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer', ...framing});
       return res.end(html);
@@ -366,19 +373,21 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       }
       service.port = server.address().port;
       service.url = `http://127.0.0.1:${service.port}/`;
+      // Only now that the port is ours: an upgrade that fails here must not
+      // have touched the previous release's state.
+      try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
+      try { chmodSync(stateDir(env), 0o700); } catch { /* best effort */ }
       restore();
       watchdog = setInterval(restore, 30_000);
       watchdog.unref?.();
-      autoTimer = setInterval(() => { maintain().catch(() => {}); }, 30_000);
+      // One tick: stop if the plugin is gone, otherwise consider a refresh.
+      autoTimer = setInterval(() => { if (checkLifecycle() === 'on') maintain().catch(() => {}); }, 30_000);
       autoTimer.unref?.();
-      lifecycleTimer = setInterval(checkLifecycle, 30_000);
-      lifecycleTimer.unref?.();
       return service;
     },
     async stop() {
       clearInterval(watchdog);
       clearInterval(autoTimer);
-      clearInterval(lifecycleTimer);
       await new Promise(resolve => { server.close(resolve); server.closeAllConnections?.(); });
     },
   };

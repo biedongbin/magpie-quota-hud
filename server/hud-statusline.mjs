@@ -75,10 +75,22 @@ async function previous() {
 const gatewayMs = 1100;
 const slugs = accounts.map(a => a.slug);
 
+// magpie's port can change after the export; read it live, as the panel does.
+function magpiePort() {
+  const override = /(?:^|:)(\d+)$/.exec(String(process.env.MAGPIE_ADDR || '').trim())?.[1];
+  if (override) return Number(override);
+  try {
+    const home = process.env.HOME || process.env.USERPROFILE || '';
+    const base = process.env.MAGPIE_CONFIG_DIR || (process.env.XDG_CONFIG_HOME ? join(process.env.XDG_CONFIG_HOME, 'magpie') : join(home, '.config', 'magpie'));
+    const port = Number(JSON.parse(readFileSync(join(base, 'settings.json'), 'utf8')).port);
+    if (Number.isInteger(port) && port > 0 && port < 65536) return port;
+  } catch { /* fall back to the exported port */ }
+  return Number(state.port || 3425);
+}
+
 async function kept() {
   if (!accounts.length) return null;
-  const override = /(?:^|:)(\d+)$/.exec(String(process.env.MAGPIE_ADDR || '').trim())?.[1];
-  const port = Number(override || state.port || 3425);
+  const port = magpiePort();
   try {
     const res = await fetch(`http://127.0.0.1:${port}/v1/magpie/quotas?kept=1`, {
       signal: AbortSignal.timeout(gatewayMs), redirect: 'error', headers: { accept: 'application/json' },
@@ -168,9 +180,8 @@ function accountText(account, source, now) {
     readAt = reading.readAt;
     windows = reading.windows;
     if (!windows.length) return '';
-    if (offline && !(now - Date.parse(readAt) >= 0 && now - Date.parse(readAt) <= offlineMaxAge)) {
-      return `${label} 离线 · 额度未知`;
-    }
+    const age = now - Date.parse(readAt);
+    if (!(age >= 0 && age <= offlineMaxAge)) return `${label} ${offline ? '离线 · ' : ''}额度未知`;
     status = [offline ? '离线' : '', { fresh: '', stale: '旧读数', unknown: '读数时间未知', error: '读取失败' }[reading.freshness]]
       .filter(Boolean).join(' · ');
   }
@@ -179,28 +190,57 @@ function accountText(account, source, now) {
   return `${wrap(36, label)}  ${windows.map(w => formatWindow(w, now)).join(dim(' · '))}${note}`;
 }
 
-// Original commands do not expose structured slots. Only discard segments with
-// an explicit quota period and a measured percentage/count, never whole lines
-// based on a model name or an arbitrary percent (e.g. context usage).
-function quotaSegment(text) {
-  const plain = text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
-  const period = /(?:\b(?:\d+\s*[hd]|weekly|monthly|month|week|daily)\b|(?:小时|周|月|日)(?:额度)?)[ \t]*[:：]?[ \t]*(?:\[[^\]\n]*\][ \t]*)?(?:<?\d+(?:[.,]\d+)?[ \t]*%|\d+(?:[.,]\d+)?[ \t]*\/[ \t]*\d+(?:[.,]\d+)?)/i;
-  return period.test(plain);
+// Original commands do not expose structured slots, and they separate
+// fields however they like (" | ", "·", ANSI-coloured bars). Remove only the
+// spans that are a quota window — a period and a measured percentage — and
+// keep every other character, so model, directory, context and cost survive.
+const ANSI = String.raw`(?:\x1b\[[0-9;]*m)*`;
+const WINDOW = new RegExp(
+  `${ANSI}(?:\\d+\\s*[hd]|weekly|monthly|month|week|daily|\\u5c0f\\u65f6|\\u5468|\\u6708|\\u65e5)` +
+  `${ANSI}(?:\\s*[:\\uff1a])?${ANSI}\\s*(?:\\[[^\\]]*\\]${ANSI}\\s*)?` +
+  `(?:<?\\d+(?:[.,]\\d+)?\\s*%)(?:\\s*\\([^)]*\\))?${ANSI}`, 'gi');
+const SEPARATOR = new RegExp(`${ANSI}\\s*[|\\u00b7\\u2022\\u2502]\\s*${ANSI}`, 'g');
+
+function stripQuota(text) {
+  const rest = text.replace(WINDOW, '');
+  return { rest, removed: rest !== text };
 }
-function replaceQuotaRegion(original, rows) {
+
+function tidy(text) {
+  return text
+    .replace(/\s{2,}/g, ' ')
+    .replace(new RegExp(`^\\s*(?:\\||\\u00b7|\\u2022|\\u2502)\\s*`), '')
+    .replace(new RegExp(`\\s*(?:\\||\\u00b7|\\u2022|\\u2502)\\s*$`), '')
+    .trim();
+}
+
+// Returns the line without its quota spans, and whether anything was removed.
+function stripQuotaLine(line) {
+  const segments = line.split(SEPARATOR);
+  let removed = false;
   const kept = [];
-  let position = null;
-  for (const line of original.split('\n')) {
-    const segments = line.split(/\s+\|\s+/);
-    const remaining = segments.filter(segment => !quotaSegment(segment));
-    if (remaining.length === segments.length) { kept.push(line); continue; }
-    if (remaining.some(segment => segment.trim())) kept.push(remaining.join(' | '));
-    if (position === null) position = kept.length;
+  for (const segment of segments) {
+    const { rest, removed: hit } = stripQuota(segment);
+    if (!hit) { kept.push(tidy(segment)); continue; }
+    removed = true;
+    const clean = tidy(rest);
+    if (clean) kept.push(clean);
   }
-  // When no safe boundary is found, preserve all original output and append the
-  // replacement block. Unknown third-party output is never silently removed.
-  kept.splice(position ?? kept.length, 0, ...rows);
-  return kept.join('\n');
+  return { text: kept.filter(Boolean).join(' | '), removed };
+}
+
+function replaceQuotaRegion(original, rows) {
+  const out = [];
+  let inserted = false;
+  for (const line of original.split('\n')) {
+    const { text, removed } = stripQuotaLine(line);
+    if (!removed) { out.push(line); continue; }
+    if (text) out.push(text);
+    if (!inserted) { out.push(...rows); inserted = true; }
+  }
+  // No recognizable window: keep everything and append, never delete.
+  if (!inserted) out.push(...rows);
+  return out.join('\n');
 }
 
 const [line, fresh, input] = await Promise.all([previous(), kept(), inputPromise]);

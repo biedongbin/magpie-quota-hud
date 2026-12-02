@@ -318,6 +318,9 @@ test('offline after host restart retains last known readings with their original
 });
 
 test('fresh readings are left alone, stale ones ask magpie to poll, throttled and switchable', async () => {
+  // Refresh only runs while magpie still lists the plugin.
+  mkdirSync(join(sandbox, '.config', 'magpie'), { recursive: true });
+  writeFileSync(join(sandbox, '.config', 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: process.cwd() }] }));
   const { body } = await get('/api/state');
   const ids = body.accounts.map(a => a.slug);
   assert.equal((await post('/api/hud', { mode: 'statusline', slugs: ids })).status, 200);
