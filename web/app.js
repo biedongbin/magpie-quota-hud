@@ -16,7 +16,7 @@ let data, busy = false, refreshing = false;
 let floating = null, floatingOrder = [], picked = [];
 let readVersion = 0, timer, chromeTimer, refreshTimer, readError = '', lastFit = 0;
 let running = null, statusVersion = 0, statusTimer;
-let fittedStyle = '';
+let fittedStyle = '', numbersIdeal = 280, lastWidth = 0;
 const styleNames = new Set(['card', 'glass', 'compact', 'list', 'numbers']);
 const logoProviders = new Set(['codex', 'zcode', 'ollama-cloud', 'clinepass']);
 const measure = document.createElement('canvas').getContext('2d');
@@ -140,11 +140,17 @@ function compactMetrics(section, account, metrics) {
 }
 function numbersMetrics(section, account, metrics) {
   // Numbers only: the provider's mark, then each window's percentage. Two
-  // windows or more also say which window each number belongs to (5h|week|month).
+  // windows or more also say which window each number belongs to (5h|week|month),
+  // each window in its own colour so they read apart at a glance.
   section.title = [account.label, metrics.map(m => `${m.label} ${m.value}`).join(' · '), age(account.readAt)].filter(Boolean).join(' · ');
-  const box = el('div', 'numbers-metrics');
-  if (metrics.length > 1) box.append(el('div', 'numbers-labels', metrics.map(m => m.short).join('|')));
-  box.append(el('div', 'numbers-values', metrics.map(m => m.value).join('|')));
+  const box = el('div', metrics.length > 1 ? 'numbers-metrics' : 'numbers-metrics single');
+  box.style.setProperty('--windows', metrics.length);
+  metrics.forEach((m, i) => {
+    const tone = `tone-${i % 5}`;
+    const sep = i ? ' sep' : '';
+    if (metrics.length > 1) box.append(el('span', `numbers-label ${tone}${sep}`, m.short));
+    box.append(el('span', `numbers-value ${tone}${sep}`, m.value));
+  });
   section.append(accountName(account, false), box);
 }
 function listMetrics(section, account, metrics) {
@@ -154,6 +160,26 @@ function listMetrics(section, account, metrics) {
     row.insertBefore(meter(account, m), row.lastElementChild);
     section.append(row);
   }
+}
+// The numbers window is only as wide as its widest row: logo, the window
+// labels or values, separators, and the panel's own padding.
+function textWidth(text, font) {
+  measure.font = font;
+  return measure.measureText(text).width;
+}
+function measureNumbersWidth(rows) {
+  const valueFont = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
+  const labelFont = '9px -apple-system, BlinkMacSystemFont, sans-serif';
+  let widest = 0;
+  for (const { metrics } of rows) {
+    // Each window is one column: the wider of its label and value, plus the
+    // separator's padding and border when it is not the first.
+    const text = metrics.reduce((sum, m) => sum
+      + Math.max(textWidth(m.value, valueFont), metrics.length > 1 ? textWidth(m.short, labelFont) : 0), 0)
+      + Math.max(0, metrics.length - 1) * 13;
+    widest = Math.max(widest, 16 + 8 + text);
+  }
+  return Math.min(340, Math.max(200, Math.ceil(widest + 24)));
 }
 function columnWidth(texts, font, extra, min, max) {
   measure.font = `${font}px -apple-system, BlinkMacSystemFont, sans-serif`;
@@ -186,6 +212,7 @@ function renderOverview() {
     cards.style.setProperty('--name-width', `${columnWidth(rows.map(row => row.account.label), 10.5, 19, 50, 90)}px`);
     if (layout === 'list') cards.style.setProperty('--period-width', `${columnWidth(rows.flatMap(row => row.metrics.map(m => m.short)), 10, 0, 18, 44)}px`);
   }
+  if (layout === 'numbers') numbersIdeal = measureNumbersWidth(rows);
   const render = { card: cardMetrics, glass: glassMetrics, compact: compactMetrics, list: listMetrics, numbers: numbersMetrics }[layout];
   const nodes = rows.map(({ account, metrics }) => {
     const section = el('article', readingStatus(account) ? 'account old' : 'account');
@@ -502,12 +529,14 @@ function fit() {
   if (!bridge) return;
   const height = Math.ceil(panel.getBoundingClientRect().height);
   const style = currentStyle();
-  const widthChanged = data && fittedStyle !== style;
+  const wanted = style === 'numbers' ? numbersIdeal : style === 'compact' ? 300 : 340;
+  const widthChanged = data && (fittedStyle !== style || wanted !== lastWidth);
   if (height === lastFit && !widthChanged) return;
   const message = { op: 'fit', height, style, titleVisible: !$('toolbar').hidden };
   if (widthChanged) {
-    message.width = style === 'compact' ? 300 : style === 'numbers' ? 280 : 340;
+    message.width = wanted;
     fittedStyle = style;
+    lastWidth = wanted;
   }
   post(message);
   lastFit = height;

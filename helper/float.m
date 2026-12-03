@@ -7,7 +7,7 @@
 #include <sys/file.h>
 #include <unistd.h>
 
-static const CGFloat minWidth = 260, minHeight = 40, maxWidth = 900, maxHeight = 1600;
+static const CGFloat minWidth = 200, minHeight = 40, maxWidth = 900, maxHeight = 1600;
 
 static CGFloat clamp(CGFloat n, CGFloat lo, CGFloat hi) {
   return MIN(MAX(n, lo), hi);
@@ -175,8 +175,10 @@ static NSArray<NSValue *> *visibleScreens(void) {
     if (!max) return;
     CGFloat height = MIN(clamp([body[@"height"] doubleValue], minHeight, maxHeight), max);
     NSNumber *width = body[@"width"];
-    CGFloat preferred = ([width isKindOfClass:NSNumber.class] && (width.integerValue == 280 || width.integerValue == 300 || width.integerValue == 340))
-      ? width.integerValue : frame.size.width;
+    // The page asks for a width that fits its content (numbers adapts to the
+    // longest row); anything sane is accepted and clamped by clamp().
+    NSInteger asked = [width isKindOfClass:NSNumber.class] ? width.integerValue : 0;
+    CGFloat preferred = (asked >= 200 && asked <= maxWidth) ? asked : frame.size.width;
     if (fabs(frame.size.height - height) > 0.5 || fabs(frame.size.width - preferred) > 0.5) {
       frame.size.width = preferred;
       // When the toolbar appears above the rows, leave the body under the pointer.

@@ -179,5 +179,23 @@ input[type="checkbox"], input[type="radio"] { margin: 0; width: 15px; height: 15
 [data-layout="numbers"] .account-name .flag { display: none; }
 [data-layout="numbers"] .provider-logo { width: 16px; height: 16px; }
 [data-layout="numbers"] .numbers-metrics { display: grid; gap: 1px; min-width: 0; }
-[data-layout="numbers"] .numbers-labels { color: var(--muted); font-size: 9px; white-space: nowrap; }
-[data-layout="numbers"] .numbers-values { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-layout="numbers"] .numbers-metrics {
+  display: grid; grid-template-columns: repeat(var(--windows, 1), max-content);
+  row-gap: 1px; align-items: baseline; white-space: nowrap;
+}
+[data-layout="numbers"] .numbers-label { grid-row: 1; font-size: 9px; font-weight: 500; }
+[data-layout="numbers"] .numbers-value { grid-row: 2; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+[data-layout="numbers"] .numbers-metrics.single .numbers-value { grid-row: 1; }
+[data-layout="numbers"] .sep { border-left: 1px solid var(--separator); padding-left: 6px; margin-left: 6px; }
+[data-layout="numbers"] .tone-0 { color: #2563eb; }
+[data-layout="numbers"] .tone-1 { color: #7c3aed; }
+[data-layout="numbers"] .tone-2 { color: #d97706; }
+[data-layout="numbers"] .tone-3 { color: #059669; }
+[data-layout="numbers"] .tone-4 { color: #db2777; }
+@media (prefers-color-scheme: dark) {
+  [data-layout="numbers"] .tone-0 { color: #60a5fa; }
+  [data-layout="numbers"] .tone-1 { color: #a78bfa; }
+  [data-layout="numbers"] .tone-2 { color: #fbbf24; }
+  [data-layout="numbers"] .tone-3 { color: #34d399; }
+  [data-layout="numbers"] .tone-4 { color: #f472b6; }
+}
