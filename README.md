@@ -71,7 +71,7 @@ The package is [`magpie-quota-hud`](https://www.npmjs.com/package/magpie-quota-h
 
 1. Open **Quota HUD** in Magpie’s sidebar. The settings page appears.
 2. Choose the accounts to show, their order, and a layout.
-3. Press **打开悬浮窗** (Open window). The floating window appears; drag it anywhere.
+3. Press **Open window** (the label follows Magpie's language). The floating window appears; drag it anywhere.
 4. Optionally configure the Claude Code status line in the same page.
 
 On macOS the window is content-sized: it cannot be resized by dragging its edges, so the five layouts always fit. Drag to move; the position is saved.
