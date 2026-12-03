@@ -37,13 +37,13 @@
 | --- | --- |
 | Five floating layouts | **Card**, **glass**, **compact**, **list**, and **numbers**. The numbers layout drops labels and shows only percentages, coloured by window (5h / week / month / day). The chosen layout and window position are remembered. |
 | Separate opacity controls | Background and content opacity are independent sliders; changes reach the floating window while you drag, without restarting anything. |
-| Right-click menu | **Open Magpie** (brings a running Magpie forward, or starts it on this plugin’s page), **Refresh quotas**, **Quit**. |
-| Double-click shortcuts | Double-click a row to refresh quotas; double-click a provider logo to open Magpie. A single click still toggles Magpie’s native menu-bar panel. |
+| Right-click menu | **Open Magpie** (brings a running Magpie forward, or starts it on this plugin’s page), **Refresh data**, **Quit**. |
+| Double-click shortcuts | Double-click a row to refresh; double-click a provider logo to open Magpie. A single click still toggles Magpie’s native menu-bar panel. |
 | Settings page | Open/close the window, see its real state, pick a layout, set the reading interval, choose accounts and their order for the window, and manage the Claude Code status line. |
 | Account awareness | Disabled providers, keys, logins and subscription plugins are filtered out; new accounts can be included without reconfiguring everything. |
 | Today’s tokens | Optional: after each account’s quota, the total tokens used today (input + output), formatted as `389M`, `3.98M`, `39.8M` or `1.91B`. Toggle it in settings. |
 | Honest readings | Old readings, unknown timestamps, failed refreshes and offline fallbacks stay visibly marked and dated instead of being presented as fresh. |
-| Automatic vendor refresh | When the newest reading is older than the chosen interval (5/10/15/30 minutes, or off), the plugin asks Magpie to poll the vendors — at most once a minute, and never while another refresh is running. |
+| Automatic vendor refresh | When the newest reading is older than the chosen interval (5/10/15/30 minutes, or off), the plugin asks Magpie to poll the vendors for quotas and usage — at most once a minute, and never while another refresh is running. |
 | Claude Code status line | Append quotas, replace only recognizable quota spans while preserving the rest of a HUD, create a fresh status line, or restore the original configuration. Falls back to the last successful read when the gateway is unreachable. |
 | Follows Magpie’s language | The window, settings page, launcher and native context menu follow Magpie’s language setting: English, Simplified Chinese, Traditional Chinese, Japanese, German. |
 
@@ -82,7 +82,7 @@ On macOS the window is content-sized: it cannot be resized by dragging its edges
 | Gesture | Result |
 | --- | --- |
 | Click a quota row | Toggle Magpie’s own menu-bar panel (`magpie panel` semantics). |
-| Double-click a row | Refresh quotas now. |
+| Double-click a row | Refresh now. |
 | Double-click a provider logo | Open Magpie: brought forward if running, started on this plugin’s page if not. |
 | Right-click anywhere | Open Magpie / Refresh quotas / Quit. |
 | Drag | Move the window; the position is remembered. |
@@ -140,7 +140,7 @@ The floating window, settings page, browser launcher and the native right-click 
 | “控制凭证已失效” (control token expired) | The service restarted; reload the plugin page. The floating window reconnects on its own. |
 | The window is off-screen | Delete `~/.local/state/magpie-quota-hud/float-window.json` and reopen the window. |
 | Port 3483 is taken | Set the plugin’s `port` option in Magpie’s plugin settings to a free port. |
-| Status line shows old numbers | Quotas are only as new as Magpie’s last vendor poll; use **Refresh quotas** or enable automatic refresh. |
+| Status line shows old numbers | Quotas are only as new as Magpie’s last vendor poll; use **Refresh data** or enable automatic refresh. |
 
 ## Development
 

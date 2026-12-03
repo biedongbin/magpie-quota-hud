@@ -202,12 +202,12 @@ static NSArray<NSValue *> *visibleScreens(void) {
                                              encoding:NSUTF8StringEncoding error:nil];
   lang = [lang stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
   NSDictionary<NSString *, NSArray<NSString *> *> *labels = @{
-    @"en": @[@"Open Magpie", @"Refresh quotas", @"Quit"],
-    @"zh-TW": @[@"開啟 Magpie", @"重新整理額度", @"結束"],
-    @"ja": @[@"Magpie を開く", @"クォータを更新", @"終了"],
-    @"de": @[@"Magpie öffnen", @"Kontingent aktualisieren", @"Beenden"],
+    @"en": @[@"Open Magpie", @"Refresh data", @"Quit"],
+    @"zh-TW": @[@"開啟 Magpie", @"重新整理資料", @"結束"],
+    @"ja": @[@"Magpie を開く", @"データを更新", @"終了"],
+    @"de": @[@"Magpie öffnen", @"Daten aktualisieren", @"Beenden"],
   };
-  NSArray<NSString *> *titles = labels[lang] ?: @[@"打开 Magpie", @"刷新额度", @"退出"];
+  NSArray<NSString *> *titles = labels[lang] ?: @[@"打开 Magpie", @"刷新数据", @"退出"];
   NSArray<NSArray<NSString *> *> *items = @[
     @[titles[0], @"settings"],
     @[titles[1], @"refresh"],

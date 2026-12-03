@@ -25,6 +25,22 @@
     '已隐藏今日 Token 用量。': { en: 'Today’s token usage hidden.', 'zh-TW': '已隱藏今日 Token 用量。', ja: '今日のトークン使用量を非表示にしました。', de: 'Heutige Token-Nutzung wird ausgeblendet.' },
     '今日 Token': { en: 'Today’s tokens', 'zh-TW': '今日 Token', ja: '今日のトークン', de: 'Heutige Tokens' },
     '今日用量': { en: 'Today', 'zh-TW': '今日用量', ja: '今日', de: 'Heute' },
+    '读取间隔': { en: 'Reading interval', 'zh-TW': '讀取間隔', ja: '読み取り間隔', de: 'Leseintervall' },
+    '自动刷新': { en: 'Auto-refresh', 'zh-TW': '自動更新', ja: '自動更新', de: 'Automatisch aktualisieren' },
+    '读数比这个时间旧时，向 Magpie 请求刷新服务商数据（额度与用量）。自动刷新最多每分钟一次。': {
+      en: 'When a reading is older than this, ask Magpie to refresh the vendor’s quotas and usage. At most once a minute.',
+      'zh-TW': '讀數比這個時間舊時，向 Magpie 請求重新整理服務商資料（額度與用量）。自動更新最多每分鐘一次。',
+      ja: '読み取りがこの時間より古い場合、Magpie にサービス提供元のクォータと使用量の更新を依頼します。自動更新は最大 1 分に 1 回です。',
+      de: 'Ist ein Messwert älter, bittet das Plugin Magpie, Kontingente und Nutzung des Anbieters zu aktualisieren. Höchstens einmal pro Minute.',
+    },
+    '正在刷新数据': { en: 'Refreshing data', 'zh-TW': '正在重新整理資料', ja: 'データを更新中', de: 'Daten werden aktualisiert' },
+    '刷新数据': { en: 'Refresh data', 'zh-TW': '重新整理資料', ja: 'データを更新', de: 'Daten aktualisieren' },
+    '在桌面查看额度；悬浮窗里右键可打开 Magpie、刷新数据或退出。': {
+      en: 'See your quotas on the desktop; right-click the window to open Magpie, refresh data, or quit.',
+      'zh-TW': '在桌面上查看額度；右鍵單擊視窗可開啟 Magpie、重新整理資料或退出。',
+      ja: 'デスクトップでクォータを確認。ウィンドウを右クリックすると Magpie を開く、データを更新、終了が選べます。',
+      de: 'Kontingente auf dem Desktop sehen; Rechtsklick öffnet Magpie, aktualisiert Daten oder beendet.',
+    },
     '勾选要在 Claude Code 底部显示的账号，用 ↑ ↓ 调整顺序。': {
       en: 'Tick the accounts to show in Claude Code’s status line, and use ↑ ↓ to order them.',
       'zh-TW': '勾選要在 Claude Code 底部顯示的帳號，用 ↑ ↓ 調整順序。',

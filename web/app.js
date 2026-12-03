@@ -519,7 +519,7 @@ async function load(fresh = false) {
   const version = ++readVersion;
   if (fresh) {
     refreshing = true;
-    $('announce').textContent = '正在刷新额度';
+    $('announce').textContent = '正在刷新数据';
   }
   try {
     const next = await request(fresh ? 'api/refresh' : 'api/state', fresh ? {} : undefined);
