@@ -13,17 +13,21 @@ function pagePort() {
   try {
     const list = JSON.parse(readFileSync(join(magpieDir(), 'plugins.json'), 'utf8'));
     const mine = (list.plugins || []).find(entry => matchesSpec(entry?.spec));
-    const configured = Number(mine?.options?.port);
+    // A spec this copy cannot resolve (an unusual install form) tells us
+    // nothing: return null so an app host is never mistaken for a command.
+    if (!mine) return null;
+    const configured = Number(mine.options?.port);
     if (Number.isInteger(configured) && configured > 0 && configured < 65536) return configured;
-  } catch { /* first run, or no list yet */ }
-  return defaultPort;
+    return defaultPort;
+  } catch { return null; }
 }
 
 export default {
   id: 'quota-hud',
   server(_input, options = {}) {
     const port = Number(options?.port);
-    if (Number.isInteger(port) && port > 0 && port !== pagePort()) {
+    const configured = pagePort();
+    if (Number.isInteger(port) && port > 0 && configured !== null && port !== configured) {
       // A command's host: nothing to serve for the page, nothing to start.
       return {};
     }

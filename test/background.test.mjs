@@ -207,3 +207,27 @@ test('a port someone else holds moves the plugin option and serves elsewhere', a
   if (health.servicePid) { try { process.kill(health.servicePid, 'SIGTERM'); } catch {} }
   await new Promise(r => { service.once('exit', r); setTimeout(r, 3000); });
 });
+
+test('an unrecognised install spec never makes the app host look like a command', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quota-spec-'));
+  mkdirSync(join(dir, 'magpie'), { recursive: true });
+  mkdirSync(join(dir, 'state'), { recursive: true });
+  // A spec this copy cannot resolve to the running package.
+  writeFileSync(join(dir, 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: 'some-other-install-form', options: { port: 3999 } }] }));
+  const allocator = createServer();
+  await new Promise(r => allocator.listen(0, '127.0.0.1', r));
+  const port = allocator.address().port;
+  await new Promise(r => allocator.close(r));
+  const holder = spawn(process.execPath, ['--input-type=module', '-e', `const p=await import(${JSON.stringify(fileURLToPath(new URL('../index.js', import.meta.url)))});p.default.server({},{port:${port}});await new Promise(r=>setTimeout(r,30000));`], {
+    env: { ...process.env, HOME: dir, MAGPIE_CONFIG_DIR: join(dir, 'magpie'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), QHUD_STATE_DIR: join(dir, 'state'), MAGPIE_ADDR: '127.0.0.1:1' },
+    stdio: 'ignore',
+  });
+  t.after(() => { try { holder.kill('SIGKILL'); } catch {} });
+  let up = false;
+  for (let i = 0; i < 80 && !up; i++) {
+    try { up = Boolean((await (await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(500) })).json()).version); } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.equal(up, true, 'the app host still starts when its spec is unknown');
+  if (up) { try { process.kill((await (await fetch(`http://127.0.0.1:${port}/health`)).json()).servicePid, 'SIGTERM'); } catch {} }
+});
