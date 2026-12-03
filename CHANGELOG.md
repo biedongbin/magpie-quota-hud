@@ -1,0 +1,43 @@
+# Changelog
+
+User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
+
+## 0.10.7
+
+- Follow the Mac’s preferred language when Magpie is set to `system` (reads `AppleLanguages`, not `$LANG`), so a Chinese Mac no longer gets an English window.
+- List layout: period labels no longer wrap or touch the progress bar.
+
+## 0.10.6
+
+- The floating window, settings page, launcher and native context menu follow Magpie’s language: English, 简体中文, 繁體中文, 日本語, Deutsch.
+- Five layouts documented with fresh screenshots and a new 21-second demo (English and Chinese).
+- README rewritten: install, gestures, status line, privacy, troubleshooting.
+
+## 0.10.5
+
+- Double-click a row to refresh quotas; double-click a provider logo to open Magpie.
+- “Open Magpie” in the context menu brings a running Magpie forward, or starts it on this plugin’s page.
+- The window can no longer be resized by its edges (content-sized, no scrollbars).
+
+## 0.10.4
+
+- Numbers layout: colours stay stable per window (5h blue, week purple, month orange, day green) instead of following column order.
+- Background and content opacity sliders update the floating window live.
+- Right-click menu: open the plugin page, refresh, quit.
+
+## 0.10.2
+
+- Fifth “numbers” layout: logo + percentages only, adaptive width.
+- Style picker turned into radio cards; separate background/content opacity.
+
+## 0.8.0 – 0.9.0
+
+- Status-line modes: append, replace only the quota section, create, restore.
+- Account filtering for disabled providers, keys, logins and subscription plugins.
+- Honest reading states and automatic vendor refresh.
+
+## 0.2.0 – 0.7.0
+
+- Floating window with card, glass, compact and list layouts.
+- Per-list account selection and ordering; Magpie settings page.
+- Loopback service with per-process token, host-bound lifetime, saved state.

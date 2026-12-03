@@ -7,11 +7,18 @@
   <a href="README.md"><img src="https://img.shields.io/badge/English-Read_in_English-blue?style=for-the-badge" alt="English" /></a>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.7-blue?style=flat-square" alt="版本 0.10.7" />
+  <img src="https://img.shields.io/npm/v/magpie-quota-hud?style=flat-square&label=version&color=blue" alt="npm 版本" />
+  <img src="https://img.shields.io/npm/dm/magpie-quota-hud?style=flat-square&label=downloads%2Fmonth" alt="npm 每月下载" />
+  <img src="https://img.shields.io/npm/dt/magpie-quota-hud?style=flat-square&label=total%20downloads" alt="npm 总下载" />
+  <img src="https://img.shields.io/npm/l/magpie-quota-hud?style=flat-square&label=license" alt="MIT" />
+</p>
+<p align="center">
   <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 或更新" />
   <img src="https://img.shields.io/badge/magpie-插件-blueviolet?style=flat-square" alt="Magpie 插件" />
   <img src="https://img.shields.io/badge/语言-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="五种界面语言" />
 </p>
+
+> 把 Magpie 已经拿到的额度变成 macOS 悬浮窗和 Claude Code 状态栏：五种样式、透明度实时可调、读数时间诚实可见，界面跟随 Magpie 的语言。
 
 [![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.gif)](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
@@ -140,6 +147,18 @@ magpie plugin add magpie-quota-hud
 - 测试：`TOKEN_HUD_SOURCE=/path/to/token-hud node --test test/*.test.mjs`，覆盖服务、状态、额度、状态栏与原生 helper。
 - 架构、威胁模型与审计记录：[docs/architecture.md](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/architecture.md)。
 
+## 版本说明
+
+- [更新日志](CHANGELOG.md) —— 按版本整理的用户可见变化。
+- [Releases](https://github.com/biedongbin/magpie-quota-hud/releases) —— 当前版本与下载。
+
+## 致谢
+
+- [Magpie](https://usemagpie.ai) —— 服务商生态、本地网关与插件宿主。
+- [Claude Code](https://claude.com/claude-code) —— 状态栏集成。
+- [CCS](https://github.com/biedongbin/claude-code-session-manager) —— README 结构与演示视频思路。
+- [Linux.do](https://linux.do) —— 社区讨论与项目分享。
+
 ## 许可证
 
-MIT
+MIT。第三方素材保留其各自的许可证与声明。

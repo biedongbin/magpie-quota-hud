@@ -7,11 +7,18 @@
   <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/简体中文-阅读中文版-red?style=for-the-badge" alt="简体中文" /></a>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.7-blue?style=flat-square" alt="Version 0.10.7" />
+  <img src="https://img.shields.io/npm/v/magpie-quota-hud?style=flat-square&label=version&color=blue" alt="npm version" />
+  <img src="https://img.shields.io/npm/dm/magpie-quota-hud?style=flat-square&label=downloads%2Fmonth" alt="npm downloads per month" />
+  <img src="https://img.shields.io/npm/dt/magpie-quota-hud?style=flat-square&label=total%20downloads" alt="npm total downloads" />
+  <img src="https://img.shields.io/npm/l/magpie-quota-hud?style=flat-square&label=license" alt="MIT" />
+</p>
+<p align="center">
   <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 or later" />
   <img src="https://img.shields.io/badge/magpie-plugin-blueviolet?style=flat-square" alt="Magpie plugin" />
   <img src="https://img.shields.io/badge/languages-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="Five interface languages" />
 </p>
+
+> Quota HUD turns the quota readings Magpie already holds into a floating macOS panel and a Claude Code status line — five layouts, live opacity, honest read times, and the interface in Magpie’s language.
 
 ![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.gif)
 
@@ -140,6 +147,18 @@ The floating window, settings page, browser launcher and the native right-click 
 - Tests: `TOKEN_HUD_SOURCE=/path/to/token-hud node --test test/*.test.mjs` — 106 tests covering the service, state, quotas, status line and native helper.
 - Architecture, threat model and audit notes: [docs/architecture.md](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/architecture.md).
 
+## Release notes
+
+- [Changelog](CHANGELOG.md) — user-facing changes grouped by version.
+- [Releases](https://github.com/biedongbin/magpie-quota-hud/releases) — current release and downloads.
+
+## Acknowledgments
+
+- [Magpie](https://usemagpie.ai) — provider ecosystem, local gateway and the plugin host.
+- [Claude Code](https://claude.com/claude-code) — status-line integration.
+- [CCS](https://github.com/biedongbin/claude-code-session-manager) — README structure and the demo-video approach.
+- [Linux.do](https://linux.do) — community discussions and project sharing.
+
 ## License
 
-MIT
+MIT. Third-party assets retain their accompanying licenses and notices.
