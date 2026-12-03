@@ -14,6 +14,7 @@ export const panelStyles = ['card', 'glass', 'compact', 'list', 'numbers'];
 
 const defaults = {
   style: 'card',
+  opacity: 1,          // the window's own background, 0.3–1
   selection: [],      // HUD slugs chosen for the export
   floatingOrder: [],
   floatingSelection: null, // null follows every account, [] hides all accounts
@@ -36,6 +37,7 @@ export function load(env = process.env) {
     ...defaults,
     ...saved,
     style: panelStyles.includes(saved?.style) ? saved.style : defaults.style,
+    opacity: Math.min(1, Math.max(0.3, Number(saved?.opacity) || defaults.opacity)),
     selection: Array.isArray(saved?.selection) ? saved.selection : [],
     float: { ...defaults.float, ...(saved?.float || {}) },
   };

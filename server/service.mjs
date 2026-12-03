@@ -226,7 +226,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
+      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity },
       platform: process.platform,
     };
   }
@@ -345,6 +345,10 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         if (Object.hasOwn(body, 'style')) {
           if (!panelStyles.includes(body.style)) throw invalid('请选择卡片、玻璃、紧凑、列表或数值样式。');
           patch.style = body.style;
+        }
+        if (body.opacity !== undefined) {
+          if (typeof body.opacity !== 'number' || body.opacity < 0.3 || body.opacity > 1) throw invalid('透明度需要在 30% 到 100% 之间。');
+          patch.opacity = body.opacity;
         }
         const seconds = body.refreshSeconds;
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;

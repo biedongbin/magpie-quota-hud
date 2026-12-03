@@ -181,6 +181,12 @@ function columnWidth(texts, font, extra, min, max) {
 function currentStyle() {
   return styleNames.has(data?.settings?.style) ? data.settings.style : 'card';
 }
+function applyOpacity(value) {
+  const alpha = Math.min(1, Math.max(0.3, Number(value) || 1));
+  panel.style.setProperty('--panel-alpha', String(alpha));
+  if ($('opacity')) $('opacity').value = String(Math.round(alpha * 100));
+  if ($('opacity-value')) $('opacity-value').textContent = `${Math.round(alpha * 100)}%`;
+}
 function styleButtons() {
   return [...document.querySelectorAll('#style [data-style]')];
 }
@@ -319,6 +325,8 @@ function renderSettings() {
   $('export-replace').hidden = !existing;
   $('export').disabled = $('export-replace').disabled = busy || !picked.length || !!data.hud.error;
   $('export-off').disabled = busy || !active || !!data.hud.error;
+  applyOpacity(data.settings.opacity ?? 1);
+  $('opacity').disabled = busy;
   const seconds = String(data.settings.refreshSeconds);
   if (![...$('every').options].some(o => o.value === seconds)) $('every').add(new Option(`${seconds} 秒`, seconds));
   $('every').value = seconds;
@@ -354,6 +362,7 @@ async function readWindowStatus() {
   }
 }
 function accept(next, committed) {
+  applyOpacity(next.settings?.opacity ?? 1);
   if (!data || committed === 'floating' || same(floatingOrder, data.floatingOrder || [])) floatingOrder = [...(next.floatingOrder || [])];
   if (!data || committed === 'floating' || same(floating, data.floatingSelection ?? null)) floating = next.floatingSelection ?? null;
   if (!data || committed === 'hud' || same(picked, data.selection)) picked = [...next.selection];
@@ -500,6 +509,8 @@ async function closeWindow() {
   try { await request('api/float/closed', {}); } catch { /* the window still closes */ }
   post({ op: 'close' });
 }
+$('opacity').oninput = e => applyOpacity(Number(e.target.value) / 100);
+$('opacity').onchange = e => mutate('option-result', 'api/settings', { opacity: Number(e.target.value) / 100 }, undefined, () => '已保存透明度。');
 $('style').onclick = e => {
   const button = e.target.closest('[data-style]');
   if (!button || button.disabled || button.getAttribute('aria-checked') === 'true') return;

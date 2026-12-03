@@ -27,20 +27,21 @@ button:disabled, select:disabled { opacity: .48; cursor: default; }
 h1, h2, h3, p { margin: 0; }
 .panel {
   position: relative; container-type: inline-size; width: min(100%, 340px); margin: 0 auto;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); box-shadow: var(--shadow);
+  border: 1px solid var(--line); border-radius: 12px;
+  background: color-mix(in srgb, var(--sheet) calc(var(--panel-alpha, 1) * 100%), transparent); box-shadow: var(--shadow);
 }
 .panel[data-style="compact"] { width: min(100%, 300px); }
 .panel.configuring { width: min(100%, 840px); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 @media (min-width: 420px) { body:not(.native) { padding: 28px 12px; } }
 body.native { background: transparent; }
-body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srgb, var(--sheet) 85%, transparent); }
+body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srgb, var(--sheet) calc(var(--panel-alpha, 1) * 85%), transparent); }
 .panel[data-style="glass"]:not(.configuring) {
   border-radius: 14px; border-color: color-mix(in srgb, white 32%, var(--line));
-  background: color-mix(in srgb, var(--sheet) 68%, transparent);
+  background: color-mix(in srgb, var(--sheet) calc(var(--panel-alpha, 1) * 68%), transparent);
   -webkit-backdrop-filter: blur(20px) saturate(130%); backdrop-filter: blur(20px) saturate(130%);
   box-shadow: inset 0 1px 0 #ffffff32, var(--shadow);
 }
-.native .panel[data-style="glass"]:not(.configuring) { background: color-mix(in srgb, var(--sheet) 12%, transparent); box-shadow: inset 0 1px 0 #ffffff32; }
+.native .panel[data-style="glass"]:not(.configuring) { background: color-mix(in srgb, var(--sheet) calc(var(--panel-alpha, 1) * 12%), transparent); box-shadow: inset 0 1px 0 #ffffff32; }
 @media (prefers-reduced-transparency: reduce) { body .panel, body.native .panel[data-style] { background: var(--sheet); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 #reveal {
   position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 8px;
@@ -198,3 +199,7 @@ input[type="checkbox"], input[type="radio"] { margin: 0; width: 15px; height: 15
   [data-layout="numbers"] .tone-3 { color: #34d399; }
   [data-layout="numbers"] .tone-4 { color: #f472b6; }
 }
+
+.range-wrap { display: flex; align-items: center; gap: 8px; }
+.range-wrap input[type="range"] { width: 120px; accent-color: var(--accent); }
+.range-wrap .hint { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }

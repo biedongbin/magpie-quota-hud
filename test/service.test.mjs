@@ -258,6 +258,9 @@ test('four floating layouts round trip while other preferences are retained', as
   }
   assert.equal((await post('/api/settings', { style: 'bogus' })).status, 400);
   assert.equal((await get('/api/state')).body.settings.style, 'card');
+  assert.equal((await post('/api/settings', { opacity: 0.6 })).body.settings.opacity, 0.6);
+  assert.equal((await post('/api/settings', { opacity: 2 })).status, 400);
+  assert.equal(JSON.parse(readFileSync(join(state, 'state.json'))).opacity, 0.6);
 });
 
 test('the refresh interval is kept within bounds', async () => {
