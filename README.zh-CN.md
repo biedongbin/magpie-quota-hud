@@ -7,7 +7,7 @@
   <a href="README.md"><img src="https://img.shields.io/badge/English-Read_in_English-blue?style=for-the-badge" alt="English" /></a>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.6-blue?style=flat-square" alt="版本 0.10.6" />
+  <img src="https://img.shields.io/badge/version-0.10.7-blue?style=flat-square" alt="版本 0.10.7" />
   <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 或更新" />
   <img src="https://img.shields.io/badge/magpie-插件-blueviolet?style=flat-square" alt="Magpie 插件" />
   <img src="https://img.shields.io/badge/语言-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="五种界面语言" />

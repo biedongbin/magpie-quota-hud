@@ -126,18 +126,29 @@ export const isMac = process.platform === 'darwin';
 // Magpie's interface languages (internal/settings.Langs), without "system".
 export const magpieLanguages = ['en', 'zh', 'zh-TW', 'ja', 'de'];
 
-function systemLanguage(env) {
-  let locale = env.LC_ALL || env.LANG || '';
-  if (!locale) {
-    try { locale = execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLocale'], { encoding: 'utf8', timeout: 1000 }).trim(); }
-    catch { /* not a Mac, or no defaults */ }
-  }
-  const tag = locale.toLowerCase().replace('_', '-');
-  if (tag.startsWith('zh-tw') || tag.startsWith('zh-hk') || tag.startsWith('zh-mo')) return 'zh-TW';
-  if (tag.startsWith('zh')) return 'zh';
-  if (tag.startsWith('ja')) return 'ja';
-  if (tag.startsWith('de')) return 'de';
+export function languageForTag(tag) {
+  const t = String(tag || '').toLowerCase().replace('_', '-');
+  if (t.startsWith('zh-hant') || t.startsWith('zh-tw') || t.startsWith('zh-hk') || t.startsWith('zh-mo')) return 'zh-TW';
+  if (t.startsWith('zh')) return 'zh';
+  if (t.startsWith('ja')) return 'ja';
+  if (t.startsWith('de')) return 'de';
   return 'en';
+}
+
+// macOS keeps the interface languages in AppleLanguages (preferred order),
+// not in AppleLocale and not in $LANG - a terminal often runs C.UTF-8 while
+// the Mac itself is Chinese, which used to make the plugin speak English.
+function systemLanguage(env) {
+  try {
+    const raw = execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLanguages'], { encoding: 'utf8', timeout: 1000 });
+    const first = /"([^"]+)"/.exec(raw);
+    if (first) return languageForTag(first[1]);
+  } catch { /* not a Mac, or no defaults */ }
+  try {
+    const locale = execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLocale'], { encoding: 'utf8', timeout: 1000 }).trim();
+    if (locale) return languageForTag(locale);
+  } catch { /* not a Mac */ }
+  return languageForTag(env.LC_ALL || env.LANG || '');
 }
 
 // The language our pages and the native menu speak: the language Magpie is
