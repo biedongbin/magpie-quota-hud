@@ -81,7 +81,7 @@ In the plugin settings, use **悬浮窗** (Floating window) to open or close the
 | **紧凑 · Compact** | A compact horizontal presentation of quota windows. |
 | **列表 · List** | One quota window per row. |
 
-Drag the panel to move it; its position is remembered. Reveal the toolbar when needed; it hides five seconds after the pointer leaves. **⚙** opens the plugin settings. **⟳** explicitly asks Magpie to refresh provider quotas. Clicking a quota row toggles Magpie’s native menu-bar panel, using the same open/close behavior as `magpie panel`.
+Drag the panel to move it; its position is remembered. Right-click anywhere for the menu (open the plugin page, refresh, quit). Clicking a quota row toggles Magpie’s native menu-bar panel, using the same open/close behavior as `magpie panel`.
 
 ## Add quotas to Claude Code
 
@@ -101,7 +101,7 @@ Accounts disabled in Magpie disappear from the floating window and both account 
 
 ## Reading freshness and offline behavior
 
-Regular polling and Claude Code rendering read **gateway-kept quotas** at `/v1/magpie/quotas?kept=1`. These reads do not query providers. A shorter reading interval makes the display check Magpie more often; it does not guarantee newer provider data. Use **⟳** for an explicit provider refresh.
+Regular polling and Claude Code rendering read **gateway-kept quotas** at `/v1/magpie/quotas?kept=1`. These reads do not query providers. A shorter reading interval makes the display check Magpie more often; it does not guarantee newer provider data. Use **刷新额度** in the right-click menu for an explicit provider refresh.
 
 - A valid original `readAt` is fresh for less than **15 minutes**. Deferred or explicitly old readings are marked old; missing or future timestamps remain unknown. Read failures are shown as failures.
 - The floating window can retain local readings when the gateway is unreachable and labels them as old/offline.
