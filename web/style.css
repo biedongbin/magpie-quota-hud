@@ -83,7 +83,7 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .tokens { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 [data-layout="card"] .account > .tokens, [data-layout="glass"] .account > .tokens { justify-self: end; }
 .compact-grid .tokens { align-self: center; justify-self: end; }
-.numbers-tokens { color: var(--muted); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; align-self: center; }
+.numbers-tokens { color: var(--muted); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; align-self: center; border-right: 1px solid var(--separator); padding-right: 5px; margin-right: 5px; }
 .value .tokens { margin-left: 4px; font-weight: 500; }
 .value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter { display: block; height: 4px; width: 100%; border-radius: 4px; background: var(--track); }
@@ -112,6 +112,8 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 [data-layout="compact"] .account { display: grid; grid-template-columns: minmax(0, var(--name-width)) minmax(0, 1fr); align-items: center; gap: 7px; padding-block: 1px; }
 [data-layout="compact"] .account + .account { margin-top: 4px; }
 :is([data-layout="compact"], [data-layout="list"]) .account-name { gap: 3px; min-height: 13px; font-size: 11px; font-weight: 500; }
+[data-layout="compact"] .account-name .name-text { display: none; }
+[data-layout="compact"] .account-name .tokens { margin-left: 0; font-size: 10px; }
 :is([data-layout="compact"], [data-layout="list"]) .provider-logo { width: 13px; height: 13px; }
 :is([data-layout="compact"], [data-layout="list"]) .flag { margin-left: 0; }
 .compact-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 52px), 1fr)); gap: 5px; }

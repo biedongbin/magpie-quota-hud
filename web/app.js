@@ -159,9 +159,10 @@ function compactMetrics(section, account, metrics) {
     cell.append(meter(account, m));
     grid.append(cell);
   }
-  const tokens = tokenNode(account);
-  if (tokens) grid.append(tokens);
-  section.append(accountName(account), grid);
+  const name = accountName(account);
+  const tokens = tokenNode(account, 'tokens', '今日用量');
+  if (tokens) name.append(tokens);
+  section.append(name, grid);
 }
 // A window keeps its colour across accounts: the monthly quota is orange on
 // every account, the weekly one purple, and so on, never "third column".
@@ -180,24 +181,26 @@ function numbersMetrics(section, account, metrics) {
   section.title = [account.label, metrics.map(m => `${m.label} ${m.value}`).join(' · '), age(account.readAt)].filter(Boolean).join(' · ');
   const box = el('div', 'numbers-metrics');
   box.style.setProperty('--windows', metrics.length);
+  const tokens = tokenNode(account, 'numbers-tokens');
+  if (tokens) { box.style.setProperty('--windows', metrics.length + 1); box.append(tokens); }
   metrics.forEach((m, i) => {
     box.append(el('span', `numbers-value tone-${toneFor(m.short)}${i ? ' sep' : ''}`, m.value));
   });
-  const tokens = tokenNode(account, 'numbers-tokens sep');
-  if (tokens) { box.style.setProperty('--windows', metrics.length + 1); box.append(tokens); }
   section.append(accountName(account, false), box);
 }
 function listMetrics(section, account, metrics) {
-  let last;
+  let last, month;
   for (const m of metrics) {
     const row = metric(m);
     row.prepend(accountName(account, false));
     row.insertBefore(meter(account, m), row.lastElementChild);
     section.append(row);
     last = row;
+    if (/月|month/i.test(m.short)) month = row;
   }
   const tokens = tokenNode(account);
-  if (tokens && last) last.querySelector('.value')?.append(' ', tokens);
+  const target = month || last;
+  if (tokens && target) target.querySelector('.value')?.append(' ', tokens);
 }
 // The numbers window is only as wide as its widest row: logo, the window
 // labels or values, separators, and the panel's own padding.
@@ -291,7 +294,10 @@ function renderOverview() {
   const cards = $('cards');
   cards.dataset.layout = layout;
   if (layout === 'compact' || layout === 'list') {
-    cards.style.setProperty('--name-width', `${columnWidth(rows.map(row => row.account.label), 10.5, 19, 50, 90)}px`);
+    const nameTexts = layout === 'compact' && data?.settings?.showTokens !== false
+      ? rows.map(row => `今日用量 ${formatTokens(row.account.todayTokens || 0)}`)
+      : rows.map(row => row.account.label);
+    cards.style.setProperty('--name-width', `${columnWidth(nameTexts, 10.5, 19, 50, 90)}px`);
     if (layout === 'list') cards.style.setProperty('--period-width', `${columnWidth(rows.flatMap(row => row.metrics.map(m => m.short)), 10, 0, 18, 44)}px`);
   }
   if (layout === 'numbers') numbersIdeal = measureNumbersWidth(rows);

@@ -20,7 +20,7 @@ function addLine(line, day, byProvider) {
   if (r?.status && r.status >= 400) return;
   const provider = r?.provider;
   if (!provider) return;
-  const tokens = (Number(r.in) || 0) + (Number(r.out) || 0);
+  const tokens = (Number(r.in) || 0) + (Number(r.out) || 0) + (Number(r.cache_read) || 0) + (Number(r.cache_write) || 0);
   if (tokens) byProvider.set(provider, (byProvider.get(provider) || 0) + tokens);
 }
 
