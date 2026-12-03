@@ -329,4 +329,29 @@ test('a reading older than a day is unknown even while the gateway answers', asy
   } finally { data = [quota]; removeHud({ env }); }
 });
 
+test("the status line finds magpie's folder from USERPROFILE when HOME is unset", async () => {
+  const win = mkdtempSync(join(tmpdir(), 'qhud-line-win-'));
+  const box = mkdtempSync(join(tmpdir(), 'qhud-line-box-'));
+  const config = join(win, '.config', 'magpie');
+  mkdirSync(config, { recursive: true });
+  writeFileSync(join(config, 'settings.json'), JSON.stringify({ port: api.address().port }));
+  const own = { HOME: box, CLAUDE_CONFIG_DIR: join(box, 'claude'), QHUD_STATE_DIR: join(box, 'state'), MAGPIE_CONFIG_DIR: config };
+  exportHud({ accounts: describeAll([quota]), mode: 'replace', env: own });
+  const wrapper = join(box, 'claude', 'hud', '.magpie-statusline.mjs');
+  const statePath = join(box, 'claude', 'hud', '.magpie-statusline.json');
+  const state = JSON.parse(readFileSync(statePath, 'utf8'));
+  state.port = 1;
+  writeFileSync(statePath, JSON.stringify(state));
+  try {
+    const childEnv = { ...process.env, USERPROFILE: win, APPDATA: join(win, 'appdata-bogus') };
+    for (const key of ['HOME', 'XDG_CONFIG_HOME', 'MAGPIE_CONFIG_DIR', 'MAGPIE_ADDR']) delete childEnv[key];
+    const plain = (await runNode(wrapper, childEnv)).replace(/\x1b\[[0-9;]*m/g, '');
+    assert.match(plain, /ZCode/);
+    assert.match(plain, /62%/);
+  } finally {
+    rmSync(win, { recursive: true, force: true });
+    rmSync(box, { recursive: true, force: true });
+  }
+});
+
 test.after(() => new Promise((r) => api.close(r)));

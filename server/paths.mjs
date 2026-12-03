@@ -1,9 +1,10 @@
 // Where things are on this computer: magpie's config, Claude Code's
 // config and its HUD, and this plugin's own state.
 //
-// The layout is magpie's and QuotaNest's own, read the way both read it:
-// $XDG_CONFIG_HOME/magpie on Linux (else ~/.config/magpie, %APPDATA% on
-// Windows), and $CLAUDE_CONFIG_DIR or ~/.claude for Claude Code.
+// magpie keeps its own files in one folder on every OS: the portable copy,
+// else $XDG_CONFIG_HOME/magpie, else ~/.config/magpie (appdir.Config). There
+// is no %APPDATA% branch anywhere in this plugin. Claude Code reads
+// $CLAUDE_CONFIG_DIR or ~/.claude.
 
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -60,9 +61,8 @@ export function stateDir(env = process.env) {
 }
 
 function stateHome(env) {
-  if (env.XDG_STATE_HOME) return env.XDG_STATE_HOME;
-  if (process.platform === 'win32' && env.LOCALAPPDATA) return env.LOCALAPPDATA;
-  return join(home(env), '.local', 'state');
+  // The plugin's own files, not magpie's, and the same layout everywhere.
+  return env.XDG_STATE_HOME || join(home(env), '.local', 'state');
 }
 
 // Releases before 0.8.0 kept state in magpie's config folder; 0.7.0 also

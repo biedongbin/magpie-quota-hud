@@ -175,3 +175,35 @@ test("a command's host, handed a free port, starts no second service", async t =
   try { await fetch(`http://127.0.0.1:${free}/health`, { signal: AbortSignal.timeout(600) }); listening = true; } catch {}
   assert.equal(listening, false, 'nothing listens on the command host\'s port');
 });
+
+
+test('a port someone else holds moves the plugin option and serves elsewhere', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quota-portmove-'));
+  mkdirSync(join(dir, 'magpie'), { recursive: true });
+  mkdirSync(join(dir, 'state'), { recursive: true });
+  writeFileSync(join(dir, 'magpie', 'plugins.json'), JSON.stringify({ plugins: [{ spec: process.cwd(), options: { port: 3483 } }] }, null, 2) + '\n');
+  const squatter = createServer();
+  await new Promise(r => squatter.listen(0, '127.0.0.1', r));
+  const taken = squatter.address().port;
+  t.after(() => { squatter.unref(); squatter.close(); });
+  const env = { ...process.env, HOME: dir, MAGPIE_CONFIG_DIR: join(dir, 'magpie'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), QHUD_STATE_DIR: join(dir, 'state'), QHUD_PORT: String(taken), MAGPIE_ADDR: '127.0.0.1:1' };
+  const service = spawn(process.execPath, ['server/main.mjs', '--background'], { env, stdio: 'ignore' });
+  t.after(() => { try { service.kill('SIGKILL'); } catch {} });
+  let health = {};
+  let moved = 0;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const options = JSON.parse(readFileSync(join(dir, 'magpie', 'plugins.json'), 'utf8')).plugins[0].options;
+    if (options.port !== 3483 && options.port !== taken) {
+      moved = options.port;
+      try { health = await (await fetch(`http://127.0.0.1:${moved}/health`, { signal: AbortSignal.timeout(500) })).json(); } catch {}
+      if (health.version) break;
+    }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.ok(moved, 'the plugin option moved off the taken port');
+  assert.notEqual(moved, taken);
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(health.version, version, 'the service serves on the new port');
+  if (health.servicePid) { try { process.kill(health.servicePid, 'SIGTERM'); } catch {} }
+  await new Promise(r => { service.once('exit', r); setTimeout(r, 3000); });
+});

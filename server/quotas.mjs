@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 // This module also runs from the standalone exports, without the plugin's paths module.
-function quotaConfigDir(env) {
+export function quotaConfigDir(env) {
   const home = env.HOME || env.USERPROFILE || homedir();
   return env.MAGPIE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(home, '.config'), 'magpie');
 }
