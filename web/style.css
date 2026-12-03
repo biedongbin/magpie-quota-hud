@@ -77,6 +77,7 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .flag { margin-left: auto; color: var(--warn); font-size: 9px; font-weight: 500; white-space: nowrap; }
 .flag.error { color: var(--bad); }
 .period, .timestamp { color: var(--muted); overflow-wrap: anywhere; }
+[data-layout="list"] .period { overflow-wrap: normal; white-space: nowrap; margin-right: 3px; }
 .period { font-size: 10px; }
 .value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .meter { display: block; height: 4px; width: 100%; border-radius: 4px; background: var(--track); }
