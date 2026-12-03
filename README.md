@@ -13,12 +13,11 @@
   <img src="https://img.shields.io/npm/l/magpie-quota-hud?style=flat-square&label=license" alt="MIT" />
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 or later" />
   <img src="https://img.shields.io/badge/magpie-plugin-blueviolet?style=flat-square" alt="Magpie plugin" />
   <img src="https://img.shields.io/badge/languages-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="Five interface languages" />
 </p>
 
-> Quota HUD turns the quota readings Magpie already holds into a floating macOS panel and a Claude Code status line — five layouts, live opacity, honest read times, and the interface in Magpie’s language.
+> Quota HUD turns the quota readings Magpie already holds into a floating desktop panel and a Claude Code status line — five layouts, live opacity, honest read times, and the interface in Magpie’s language.
 
 ![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.gif)
 
@@ -49,9 +48,10 @@
 
 ## Requirements
 
-- macOS 13 or later.
 - [Magpie](https://usemagpie.ai) running locally, with at least one account that reports quota or balance.
 - Claude Code is optional; only needed for the status-line features.
+
+The settings page and Claude Code status line work wherever Magpie runs. The floating window is a native macOS helper today; on other systems the same settings page is still available.
 
 ## Install
 
@@ -74,7 +74,7 @@ The package is [`magpie-quota-hud`](https://www.npmjs.com/package/magpie-quota-h
 3. Press **打开悬浮窗** (Open window). The floating window appears; drag it anywhere.
 4. Optionally configure the Claude Code status line in the same page.
 
-The window is content-sized: it cannot be resized by dragging its edges, so the five layouts always fit. Drag to move; the position is saved.
+On macOS the window is content-sized: it cannot be resized by dragging its edges, so the five layouts always fit. Drag to move; the position is saved.
 
 ## Using the window
 

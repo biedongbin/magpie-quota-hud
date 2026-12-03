@@ -13,12 +13,11 @@
   <img src="https://img.shields.io/npm/l/magpie-quota-hud?style=flat-square&label=license" alt="MIT" />
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 或更新" />
   <img src="https://img.shields.io/badge/magpie-插件-blueviolet?style=flat-square" alt="Magpie 插件" />
   <img src="https://img.shields.io/badge/语言-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="五种界面语言" />
 </p>
 
-> 把 Magpie 已经拿到的额度变成 macOS 悬浮窗和 Claude Code 状态栏：五种样式、透明度实时可调、读数时间诚实可见，界面跟随 Magpie 的语言。
+> 把 Magpie 已经拿到的额度变成桌面悬浮窗和 Claude Code 状态栏：五种样式、透明度实时可调、读数时间诚实可见，界面跟随 Magpie 的语言。
 
 [![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.gif)](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
@@ -49,9 +48,10 @@
 
 ## 环境要求
 
-- macOS 13 或更新。
 - 本机运行 [Magpie](https://usemagpie.ai)，且至少有一个会报告额度或余额的账号。
 - Claude Code 可选，只有状态栏功能需要。
+
+设置页与 Claude Code 状态栏在 Magpie 支持的任何系统上都能用；悬浮窗目前是 macOS 原生 helper，其他系统仍可使用同一个设置页。
 
 ## 安装
 
@@ -74,7 +74,7 @@ magpie plugin add magpie-quota-hud
 3. 点 **打开悬浮窗**。窗口出现后可以拖到任意位置。
 4. 需要的话，在同一页配置 Claude Code 状态栏。
 
-窗口由内容决定大小，不能拖边缩放，所以五种样式都不会出现滚动条。拖动是移动位置，位置会保存。
+在 macOS 上窗口由内容决定大小，不能拖边缩放，所以五种样式都不会出现滚动条。拖动是移动位置，位置会保存。
 
 ## 悬浮窗操作
 
