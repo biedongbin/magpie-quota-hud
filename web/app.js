@@ -174,7 +174,7 @@ function measureNumbersWidth(rows) {
       + Math.max(0, metrics.length - 1) * 11;
     widest = Math.max(widest, 16 + 6 + text);
   }
-  return Math.min(340, Math.max(130, Math.ceil(widest + 17)));
+  return Math.min(340, Math.max(130, Math.ceil(widest + 15)));
 }
 function columnWidth(texts, font, extra, min, max) {
   measure.font = `${font}px -apple-system, BlinkMacSystemFont, sans-serif`;
@@ -566,7 +566,6 @@ $('open-quota').onclick = openQuotaPanel;
 $('cards').onclick = e => {
   if (e.detail <= 1 && !e.target.closest('button') && !$('open-quota').hidden) openQuotaPanel();
 };
-$('settings').onclick = openPluginSettings;
 $('refresh').onclick = () => load(true);
 $('close').onclick = closeWindow;
 for (const kind of ['floating', 'hud']) {
@@ -618,7 +617,16 @@ if (bridge) {
 let keyboardNavigation = false;
 if (!settingsPage) {
   panel.addEventListener('pointerdown', () => { keyboardNavigation = false; });
-  panel.addEventListener('contextmenu', reveal);
+  panel.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    post({ op: 'menu' });
+  });
+  window.qhudMenu = action => {
+    if (action === 'settings') openPluginSettings();
+    else if (action === 'refresh') load(true);
+    else if (action === 'close') closeWindow();
+  };
   panel.addEventListener('pointerenter', () => clearTimeout(chromeTimer));
   panel.addEventListener('pointerleave', hideLater);
   window.addEventListener('native-pointer', event => {

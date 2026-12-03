@@ -156,6 +156,8 @@ static NSArray<NSValue *> *visibleScreens(void) {
     self.panel.mouseDownEvent = nil;
   } else if ([op isEqual:@"settings"] && [body[@"open"] isKindOfClass:NSNumber.class]) {
     [self setSettingsOpen:[body[@"open"] boolValue]];
+  } else if ([op isEqual:@"menu"]) {
+    [self showMenu];
   } else if ([op isEqual:@"close"]) {
     [NSApp terminate:nil];
   } else if ([op isEqual:@"fit"] && [body[@"height"] isKindOfClass:NSNumber.class] && isfinite([body[@"height"] doubleValue])) {
@@ -189,6 +191,33 @@ static NSArray<NSValue *> *visibleScreens(void) {
   } else if ([op isEqual:@"reload"]) {
     [self load];
   }
+}
+
+// The window is a card, not a document: its right click is the small menu
+// people expect from one (open the plugin page, refresh, quit).
+- (void)showMenu {
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  NSArray<NSArray<NSString *> *> *items = @[
+    @[@"打开 Magpie 插件页面", @"settings"],
+    @[@"刷新额度", @"refresh"],
+    @[@"退出", @"close"],
+  ];
+  for (NSArray<NSString *> *pair in items) {
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:pair[0] action:@selector(menuPicked:) keyEquivalent:@""];
+    item.target = self;
+    item.representedObject = pair[1];
+    [menu addItem:item];
+  }
+  NSPoint screen = [NSEvent mouseLocation];
+  NSPoint inWindow = [self.panel convertPointFromScreen:screen];
+  NSPoint inWeb = [self.web convertPoint:inWindow fromView:nil];
+  [menu popUpMenuPositioningItem:nil atLocation:inWeb inView:self.web];
+}
+
+- (void)menuPicked:(NSMenuItem *)item {
+  NSString *action = [item.representedObject isKindOfClass:NSString.class] ? item.representedObject : @"";
+  NSString *js = [NSString stringWithFormat:@"window.qhudMenu && window.qhudMenu('%@')", action];
+  [self.web evaluateJavaScript:js completionHandler:nil];
 }
 
 - (void)load {
