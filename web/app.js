@@ -136,6 +136,16 @@ function compactMetrics(section, account, metrics) {
   }
   section.append(accountName(account), grid);
 }
+// A window keeps its colour across accounts: the monthly quota is orange on
+// every account, the weekly one purple, and so on, never "third column".
+function toneFor(label) {
+  const short = String(label || '').toLowerCase();
+  if (short.includes('5h') || short.includes('5小时')) return 0;
+  if (short.includes('周') || short.includes('week')) return 1;
+  if (short.includes('月') || short.includes('month')) return 2;
+  if (short.includes('日') || short.includes('day')) return 3;
+  return 4;
+}
 function numbersMetrics(section, account, metrics) {
   // Numbers only: the provider's mark, then each window's percentage. Two
   // windows or more also say which window each number belongs to (5h|week|month),
@@ -144,7 +154,7 @@ function numbersMetrics(section, account, metrics) {
   const box = el('div', 'numbers-metrics');
   box.style.setProperty('--windows', metrics.length);
   metrics.forEach((m, i) => {
-    box.append(el('span', `numbers-value tone-${i % 5}${i ? ' sep' : ''}`, m.value));
+    box.append(el('span', `numbers-value tone-${toneFor(m.short)}${i ? ' sep' : ''}`, m.value));
   });
   section.append(accountName(account, false), box);
 }
