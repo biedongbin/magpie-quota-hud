@@ -63,7 +63,7 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .connection, #action-result:not(:empty) { padding: 6px 12px; margin: 0; font-size: 11px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
 .connection { color: var(--bad); }
 #action-result:empty { display: none; }
-#cards { padding: 10px 12px; }
+#cards { padding: 10px 12px; opacity: var(--content-alpha, 1); }
 #open-quota:not([hidden]) + #cards { cursor: pointer; user-select: none; -webkit-user-select: none; }
 #open-quota:focus-visible + #cards { outline: 2px solid var(--accent); outline-offset: -3px; }
 .account, .account-name, .metric { min-width: 0; }

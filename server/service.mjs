@@ -226,7 +226,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity },
+      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity },
       platform: process.platform,
     };
   }
@@ -347,8 +347,12 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
           patch.style = body.style;
         }
         if (body.opacity !== undefined) {
-          if (typeof body.opacity !== 'number' || body.opacity < 0.3 || body.opacity > 1) throw invalid('透明度需要在 30% 到 100% 之间。');
+          if (typeof body.opacity !== 'number' || body.opacity < 0.3 || body.opacity > 1) throw invalid('背景透明度需要在 30% 到 100% 之间。');
           patch.opacity = body.opacity;
+        }
+        if (body.contentOpacity !== undefined) {
+          if (typeof body.contentOpacity !== 'number' || body.contentOpacity < 0.1 || body.contentOpacity > 1) throw invalid('内容透明度需要在 10% 到 100% 之间。');
+          patch.contentOpacity = body.contentOpacity;
         }
         const seconds = body.refreshSeconds;
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;
