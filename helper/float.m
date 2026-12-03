@@ -244,7 +244,7 @@ static NSArray<NSValue *> *visibleScreens(void) {
   @try { [self.web setValue:@NO forKey:@"drawsBackground"]; } @catch (NSException *e) { }
 
   self.panel = [[QuotaPanel alloc] initWithContentRect:frame
-      styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel | NSWindowStyleMaskResizable)
+      styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
         backing:NSBackingStoreBuffered defer:NO];
   self.panel.opaque = NO;
   self.panel.backgroundColor = [NSColor clearColor];

@@ -4,7 +4,7 @@ const controlToken = document.querySelector('meta[name="quota-control"]')?.conte
 const bridge = !settingsPage && window.webkit?.messageHandlers?.frame;
 const post = message => bridge?.postMessage(message);
 const panel = $('panel');
-if (bridge) document.body.classList.add('native');
+if (bridge) { document.body.classList.add('native'); document.documentElement.style.overflow = 'hidden'; }
 panel.classList.toggle('configuring', settingsPage);
 $('settings-view').hidden = !settingsPage;
 $('overview').hidden = settingsPage;
