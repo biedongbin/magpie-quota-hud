@@ -109,10 +109,11 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .glass-secondary, .compact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 78px), 1fr)); gap: 6px 14px; }
 .glass-secondary .metric, .compact-grid .metric { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 2px; }
 .glass-secondary .value { font-size: 10.5px; font-weight: 600; }
-[data-layout="compact"] .account { display: grid; grid-template-columns: minmax(0, var(--name-width)) minmax(0, 1fr); align-items: center; gap: 7px; padding-block: 1px; }
+[data-layout="compact"] .account { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px; padding-block: 1px; }
 [data-layout="compact"] .account + .account { margin-top: 4px; }
 :is([data-layout="compact"], [data-layout="list"]) .account-name { gap: 3px; min-height: 13px; font-size: 11px; font-weight: 500; }
 [data-layout="compact"] .account-name .name-text { display: none; }
+[data-layout="compact"] .account-name { white-space: nowrap; }
 [data-layout="compact"] .account-name .tokens { margin-left: 0; font-size: 10px; }
 :is([data-layout="compact"], [data-layout="list"]) .provider-logo { width: 13px; height: 13px; }
 :is([data-layout="compact"], [data-layout="list"]) .flag { margin-left: 0; }
