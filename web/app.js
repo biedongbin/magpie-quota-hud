@@ -160,7 +160,7 @@ function compactMetrics(section, account, metrics) {
     grid.append(cell);
   }
   const name = accountName(account);
-  const tokens = tokenNode(account, 'tokens', '今日用量');
+  const tokens = tokenNode(account);
   if (tokens) name.append(tokens);
   section.append(name, grid);
 }
