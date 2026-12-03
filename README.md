@@ -81,7 +81,7 @@ In the plugin settings, use **悬浮窗** (Floating window) to open or close the
 | **紧凑 · Compact** | A compact horizontal presentation of quota windows. |
 | **列表 · List** | One quota window per row. |
 
-Drag the panel to move it; its position is remembered. Right-click anywhere for the menu (open the plugin page, refresh, quit). Clicking a quota row toggles Magpie’s native menu-bar panel, using the same open/close behavior as `magpie panel`.
+Drag the panel to move it; its position is remembered. Right-click anywhere for the menu (open Magpie — brought forward if running, started on this page if not — refresh, quit). Clicking a quota row toggles Magpie’s native menu-bar panel, using the same open/close behavior as `magpie panel`.
 
 ## Add quotas to Claude Code
 

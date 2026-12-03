@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { home } from './paths.mjs';
@@ -10,10 +10,34 @@ function executable(env) {
   }
   throw new Error('找不到 Magpie 应用，请直接点击 Magpie 菜单栏图标。');
 }
-export function magpieUI(action, env = process.env) {
+// The app's own window cannot be asked to change page while it is running:
+// on macOS a second launch only shows the window (internal/gui/instance_darwin.go),
+// so `magpie gui <page>` opens the page only on a cold start. Our settings
+// page is self-contained, so settings opens in the default browser instead.
+function magpieRunning() {
+  try { execFileSync('/usr/bin/pgrep', ['-x', 'magpie'], { stdio: 'ignore' }); return true; }
+  catch { return false; }
+}
+
+// What "打开 Magpie" runs: a running magpie cannot be asked to change page
+// (on macOS a second launch only shows its window), so it is brought forward;
+// a cold magpie starts on our plugin page.
+export function commandFor(action, env = process.env, url = '', running = false) {
   if (!['panel', 'settings'].includes(action)) throw new Error('无效的 Magpie 窗口操作');
+  if (action === 'settings') {
+    return running
+      ? { file: '/usr/bin/open', args: ['-b', 'com.yetone.magpie'] }
+      : { file: executable(env), args: ['gui', 'plugin-magpie-quota-hud'] };
+  }
+  return { file: executable(env), args: ['panel'] };
+}
+export function magpieUI(action, env = process.env, url = '') {
+  const running = action === 'settings' ? magpieRunning() : false;
+  const { file, args } = commandFor(action, env, url, running);
   return new Promise((resolve, reject) => {
-    execFile(executable(env), action === 'panel' ? ['panel'] : ['gui', 'plugin-magpie-quota-hud'],
-      { env, timeout: 5000, maxBuffer: 64 * 1024 }, error => error ? reject(new Error('Magpie 未能打开窗口，请直接点击菜单栏图标。')) : resolve());
+    execFile(file, args, { env, timeout: 5000, maxBuffer: 64 * 1024 }, error => {
+      if (!error) return resolve();
+      reject(new Error(action === 'settings' ? '未能打开 Magpie。' : 'Magpie 未能打开面板，请直接点击菜单栏图标。'));
+    });
   });
 }

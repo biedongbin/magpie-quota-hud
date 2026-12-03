@@ -29,7 +29,12 @@
     "claude-code",
     "claude-hud",
     "statusline",
-    "macos"
+    "macos",
+    "subscription",
+    "credits",
+    "quota-windows",
+    "usage-tracking",
+    "claude-statusline"
   ],
   "license": "MIT",
   "engines": {

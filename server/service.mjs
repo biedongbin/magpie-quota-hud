@@ -316,7 +316,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     switch (path) {
       case '/api/magpie-panel':
       case '/api/plugin-settings': {
-        await magpieUI(path === '/api/magpie-panel' ? 'panel' : 'settings', env);
+        await magpieUI(path === '/api/magpie-panel' ? 'panel' : 'settings', env, service.url);
         return json(res, 200, { ok: true });
       }
       case '/api/refresh': return json(res, 200, await payload(true));

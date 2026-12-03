@@ -198,7 +198,7 @@ static NSArray<NSValue *> *visibleScreens(void) {
 - (void)showMenu {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
   NSArray<NSArray<NSString *> *> *items = @[
-    @[@"打开 Magpie 插件页面", @"settings"],
+    @[@"打开 Magpie", @"settings"],
     @[@"刷新额度", @"refresh"],
     @[@"退出", @"close"],
   ];
