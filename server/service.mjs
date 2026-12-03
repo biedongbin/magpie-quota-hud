@@ -311,7 +311,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       if (!asset) throw invalid('not found', 404);
       const filename = join(webDir, asset[0]);
       const size = statSync(filename).size;
-      res.writeHead(200, { 'content-type': asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1], 'content-length': size, 'cache-control': 'no-cache' });
+      res.writeHead(200, { 'content-type': asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1], 'content-length': size, 'cache-control': 'no-store' });
       createReadStream(filename).on('error', e => res.destroy(e)).pipe(res);
       return;
     }
