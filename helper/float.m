@@ -175,7 +175,7 @@ static NSArray<NSValue *> *visibleScreens(void) {
     if (!max) return;
     CGFloat height = MIN(clamp([body[@"height"] doubleValue], minHeight, maxHeight), max);
     NSNumber *width = body[@"width"];
-    CGFloat preferred = ([width isKindOfClass:NSNumber.class] && (width.integerValue == 300 || width.integerValue == 340))
+    CGFloat preferred = ([width isKindOfClass:NSNumber.class] && (width.integerValue == 280 || width.integerValue == 300 || width.integerValue == 340))
       ? width.integerValue : frame.size.width;
     if (fabs(frame.size.height - height) > 0.5 || fabs(frame.size.width - preferred) > 0.5) {
       frame.size.width = preferred;
