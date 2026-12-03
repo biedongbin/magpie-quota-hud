@@ -17,6 +17,19 @@ async function request(path, body) {
   }
   return data;
 }
+function reloadForToken() {
+  const url = new URL(location.href);
+  if (url.searchParams.has('retry')) return false;
+  url.searchParams.set('retry', '1');
+  location.replace(url.href);
+  return true;
+}
+function clearRetry() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('retry')) return;
+  url.searchParams.delete('retry');
+  try { history.replaceState(null, '', url.href); } catch { /* reload will clear it */ }
+}
 function render() {
   status.textContent = running === null ? '无法读取窗口状态' : running ? '悬浮窗已打开' : '悬浮窗已关闭';
   openButton.disabled = busy || running === true;
@@ -24,14 +37,11 @@ function render() {
 }
 async function refresh() {
   if (busy) return;
-  try { running = (await request('control/state')).running; render(); }
+  try { running = (await request('control/state')).running; clearRetry(); render(); }
   catch (error) {
-    if (error.status === 403 && !sessionStorage.getItem('qhud-token-reload')) {
-      sessionStorage.setItem('qhud-token-reload', '1');
-      location.reload();
-      return;
-    }
-    running = null; render(); result.textContent = `${error.message}，请重新打开插件入口。`;
+    if (error.status === 403 && reloadForToken()) return;
+    running = null; render();
+    result.textContent = error.status === 403 ? '控制凭证已失效，请重新打开插件入口。' : `${error.message}，请重新打开插件入口。`;
   }
 }
 async function toggle(open) {

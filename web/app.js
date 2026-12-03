@@ -336,10 +336,27 @@ function accept(next, committed) {
   floatingOrder = floatingOrder.filter(slug => visible.has(slug));
   data = next;
   readError = '';
-  sessionStorage.removeItem('qhud-token-reload');
+  clearRetry();
   showConnection();
   renderOverview();
   renderSettings();
+}
+// The page runs in Magpie's sandboxed frame (no storage, opaque origin), so
+// the "already reloaded" flag is a URL parameter rather than sessionStorage.
+function reloadForToken() {
+  const url = new URL(location.href);
+  if (url.searchParams.has('retry')) return false;
+  url.searchParams.set('retry', '1');
+  location.replace(url.href);
+  return true;
+}
+// After a successful read, drop the retry marker so the next restart can
+// recover the same way instead of showing the error for the rest of the visit.
+function clearRetry() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('retry')) return;
+  url.searchParams.delete('retry');
+  try { history.replaceState(null, '', url.href); } catch { /* reload will clear it */ }
 }
 async function request(path, body) {
   const headers = {};
@@ -387,12 +404,10 @@ async function load(fresh = false) {
     if (version === readVersion) {
       // The service restarted: this page holds the previous process's token.
       // Reload once to get the new one instead of sitting on a dead view.
-      if (e.status === 403 && !sessionStorage.getItem('qhud-token-reload')) {
-        sessionStorage.setItem('qhud-token-reload', '1');
-        location.reload();
-        return;
-      }
-      readError = e.message;
+      // A sandboxed Magpie frame has no sessionStorage (opaque origin), so the
+      // retry flag rides on the URL: a reload keeps it, a fresh open does not.
+      if (e.status === 403 && reloadForToken()) return;
+      readError = e.status === 403 ? '控制凭证已失效，请重新打开插件页' : e.message;
       showConnection();
       renderOverview();
       if (fresh) $('refresh-state').textContent = '刷新失败';
