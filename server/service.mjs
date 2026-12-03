@@ -1,7 +1,7 @@
 // The native panel and its settings read a loopback service in Magpie's host.
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { chmodSync, createReadStream, readFileSync, statSync } from 'node:fs';
+import { chmodSync, createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,14 +11,14 @@ import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
-import { adoptLegacyState, hudDir, isMac, stateDir } from './paths.mjs';
+import { adoptLegacyState, hudDir, isMac, magpieLanguage, stateDir } from './paths.mjs';
 import { pluginState } from './lifecycle.mjs';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/index.html', ['index.html', 'text/html']],
   ['/static/style.css', ['style.css', 'text/css']], ['/static/app.js', ['app.js', 'text/javascript']],
-  ['/control.js', ['control.js', 'text/javascript']],
+  ['/i18n.js', ['i18n.js', 'text/javascript']], ['/locales.js', ['locales.js', 'text/javascript']], ['/control.js', ['control.js', 'text/javascript']],
 ]);
 for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
   assets.set(`/static/logos/${provider}.png`, [`logos/${provider}.png`, 'image/png']);
@@ -258,7 +258,8 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     if (guarded && !tokenOK) throw invalid('控制凭证已失效，请重新打开插件页面。', 403);
     if (path === '/' || path === '/settings' || path === '/index.html') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
-      const html = readFileSync(join(webDir, 'index.html'), 'utf8').replace('<head>', `<head><meta name="quota-control" content="${controlToken}">`);
+      const lang = magpieLanguage(env);
+      const html = readFileSync(join(webDir, 'index.html'), 'utf8').replace('<head>', `<head><meta name="quota-control" content="${controlToken}"><script>window.QHUD_LANG=${JSON.stringify(lang)}</script>`);
       const framing = path === '/' || path === '/index.html' ? { 'x-frame-options': 'DENY' }
         : { 'content-security-policy': "frame-ancestors 'self' wails://localhost http://127.0.0.1:* http://localhost:*" };
       res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer', ...framing});
@@ -266,7 +267,8 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
     }
     if (path === '/launcher') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
-      const html = readFileSync(join(webDir, 'launcher.html'), 'utf8').replace('__CONTROL_TOKEN__', controlToken);
+      const lang = magpieLanguage(env);
+      const html = readFileSync(join(webDir, 'launcher.html'), 'utf8').replace('__CONTROL_TOKEN__', controlToken).replace('<head>', `<head><script>window.QHUD_LANG=${JSON.stringify(lang)}</script>`);
       res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-frame-options':'DENY'});
       return res.end(html);
     }
@@ -423,6 +425,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       // have touched the previous release's state.
       try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
       try { chmodSync(stateDir(env), 0o700); } catch { /* best effort */ }
+      try { writeFileSync(join(stateDir(env), 'lang'), `${magpieLanguage(env)}\n`); } catch { /* best effort */ }
       if (hostPid) registerHost(hostPid);
       restore();
       watchdog = setInterval(restore, 30_000);

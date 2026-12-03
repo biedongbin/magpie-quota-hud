@@ -197,10 +197,21 @@ static NSArray<NSValue *> *visibleScreens(void) {
 // people expect from one (open the plugin page, refresh, quit).
 - (void)showMenu {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  // The service writes Magpie's language here; the menu speaks it too.
+  NSString *lang = [NSString stringWithContentsOfFile:[self.stateDir stringByAppendingPathComponent:@"lang"]
+                                             encoding:NSUTF8StringEncoding error:nil];
+  lang = [lang stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+  NSDictionary<NSString *, NSArray<NSString *> *> *labels = @{
+    @"en": @[@"Open Magpie", @"Refresh quotas", @"Quit"],
+    @"zh-TW": @[@"開啟 Magpie", @"重新整理額度", @"結束"],
+    @"ja": @[@"Magpie を開く", @"クォータを更新", @"終了"],
+    @"de": @[@"Magpie öffnen", @"Kontingent aktualisieren", @"Beenden"],
+  };
+  NSArray<NSString *> *titles = labels[lang] ?: @[@"打开 Magpie", @"刷新额度", @"退出"];
   NSArray<NSArray<NSString *> *> *items = @[
-    @[@"打开 Magpie", @"settings"],
-    @[@"刷新额度", @"refresh"],
-    @[@"退出", @"close"],
+    @[titles[0], @"settings"],
+    @[titles[1], @"refresh"],
+    @[titles[2], @"close"],
   ];
   for (NSArray<NSString *> *pair in items) {
     NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:pair[0] action:@selector(menuPicked:) keyEquivalent:@""];

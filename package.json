@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.10.5",
+  "version": "0.10.6",
   "description": "Quota windows for every Magpie account in a floating macOS window and in Claude Code's status line",
   "type": "module",
   "main": "index.js",
@@ -55,8 +55,11 @@
     "page": {
       "title": "Quota HUD",
       "titles": {
+        "en": "Quota HUD",
         "zh": "额度悬浮窗",
-        "zh-TW": "額度懸浮窗"
+        "zh-TW": "額度懸浮窗",
+        "ja": "クォータ HUD",
+        "de": "Kontingent-HUD"
       },
       "file": "page/index.html",
       "service": {

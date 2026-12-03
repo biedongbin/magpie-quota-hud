@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
+<head><script>
+window.addEventListener('error', e => { document.body.innerHTML = '<pre style="font:11px monospace;white-space:pre-wrap;padding:6px;color:#b00">' + (e.message||'') + '\n' + (e.filename||'') + ':' + (e.lineno||'') + '</pre>'; });
+window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '<pre style="font:11px monospace;white-space:pre-wrap;padding:6px;color:#b00">' + (e.reason && e.reason.message || e.reason) + '</pre>'; });
+</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>额度速览 · Magpie</title>
@@ -58,6 +61,8 @@
     </main>
     <div id="announce" class="sr-only" role="status"></div>
   </div>
+  <script src="locales.js"></script>
+  <script src="i18n.js"></script>
   <script src="static/app.js"></script>
 </body>
 </html>

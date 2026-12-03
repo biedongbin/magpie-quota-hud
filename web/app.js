@@ -19,8 +19,9 @@ const styleNames = new Set(['card', 'glass', 'compact', 'list', 'numbers']);
 const logoProviders = new Set(['codex', 'zcode', 'ollama-cloud', 'clinepass']);
 const measure = document.createElement('canvas').getContext('2d');
 const pickStructures = new Map();
-const numbers = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
-const time = new Intl.DateTimeFormat('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const uiLocale = window.QHUD_LANG === 'en' ? 'en-US' : 'zh-CN';
+const numbers = new Intl.NumberFormat(uiLocale, { maximumFractionDigits: 2 });
+const time = new Intl.DateTimeFormat(uiLocale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const same = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((s, i) => s === b[i]));
 
 function el(tag, cls, text) {

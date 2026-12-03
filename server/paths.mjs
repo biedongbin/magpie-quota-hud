@@ -6,6 +6,7 @@
 // is no %APPDATA% branch anywhere in this plugin. Claude Code reads
 // $CLAUDE_CONFIG_DIR or ~/.claude.
 
+import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -121,3 +122,29 @@ export function stateFile(env = process.env) {
 // isMac is where the always-on-top window can be drawn: the helper is an
 // AppKit panel, built once with the Command Line Tools' clang.
 export const isMac = process.platform === 'darwin';
+
+// Magpie's interface languages (internal/settings.Langs), without "system".
+export const magpieLanguages = ['en', 'zh', 'zh-TW', 'ja', 'de'];
+
+function systemLanguage(env) {
+  let locale = env.LC_ALL || env.LANG || '';
+  if (!locale) {
+    try { locale = execFileSync('/usr/bin/defaults', ['read', '-g', 'AppleLocale'], { encoding: 'utf8', timeout: 1000 }).trim(); }
+    catch { /* not a Mac, or no defaults */ }
+  }
+  const tag = locale.toLowerCase().replace('_', '-');
+  if (tag.startsWith('zh-tw') || tag.startsWith('zh-hk') || tag.startsWith('zh-mo')) return 'zh-TW';
+  if (tag.startsWith('zh')) return 'zh';
+  if (tag.startsWith('ja')) return 'ja';
+  if (tag.startsWith('de')) return 'de';
+  return 'en';
+}
+
+// The language our pages and the native menu speak: the language Magpie is
+// set to, and for "system" the Mac's own, resolved the same way.
+export function magpieLanguage(env = process.env) {
+  let chosen = '';
+  try { chosen = JSON.parse(readFileSync(join(magpieConfigDir(env), 'settings.json'), 'utf8')).lang || ''; }
+  catch { /* no settings yet: follow the Mac */ }
+  return magpieLanguages.includes(chosen) ? chosen : systemLanguage(env);
+}

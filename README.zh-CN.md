@@ -1,150 +1,145 @@
-<h1 align="center">Magpie 额度悬浮窗</h1>
-<p align="center">让 AI 额度常驻眼前——在 macOS 桌面与 Claude Code 底部查看各个用量周期。</p>
-<p align="center"><strong>0.7.0</strong> · macOS 悬浮窗 · Magpie 插件 · <a href="README.md">English</a></p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/page/icon.svg" width="96" alt="额度悬浮窗图标" />
+</p>
+<h1 align="center">额度悬浮窗 · Quota HUD</h1>
+<p align="center">把每个 Magpie 账号的额度、用量与余额周期放在桌面和 Claude Code 状态栏里。</p>
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/English-Read_in_English-blue?style=for-the-badge" alt="English" /></a>
+</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.10.6-blue?style=flat-square" alt="版本 0.10.6" />
+  <img src="https://img.shields.io/badge/platform-macOS_13+-lightgrey?style=flat-square" alt="macOS 13 或更新" />
+  <img src="https://img.shields.io/badge/magpie-插件-blueviolet?style=flat-square" alt="Magpie 插件" />
+  <img src="https://img.shields.io/badge/语言-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="五种界面语言" />
+</p>
 
-[![Magpie 额度悬浮窗中文演示封面](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.jpg)](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
+[![额度悬浮窗演示](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.jpg)](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
-**[观看 / 下载中文演示](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-zh-CN.mp4)** · [English demo](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/videos/magpie-quota-hud-en.mp4)
+**[观看中文演示](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.mp4)** · [English demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.mp4)
 
-视频展示 0.5.0；0.5.1 起替换操作会保留原 HUD 的非额度内容。额度数字只能和 Magpie 自己那次查询一样新。插件不会掩盖这一点：它显示读数时间，并标出旧读数。把 **自动刷新额度** 设为 5 分钟等间隔，插件就会替你请求 Magpie 查询服务商。
+## 10 秒了解
 
-状态栏用 1.1 秒预算读取网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照；插件服务每次轮询成功也会刷新这份缓存，因此成功刷新的读数不会被丢掉。演示使用隔离的虚构账号采集真实插件界面，再制作无声截图动效。中英文版本分别配有对应语言字幕，展示当前中文界面。[制作源文件与验证记录](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/video-source/README.md)。
+1. **让额度一直可见。** 一个小悬浮窗显示每个 Magpie 账号的订阅或 Key 余额用了多少、多久后重置，以及读数是否新鲜。
+2. **同样的数字放进 Claude Code。** 追加到状态栏、只替换原 HUD 的额度片段、从零创建状态栏，或恢复原配置。
+3. **按你的习惯来。** 五种样式、两个透明度滑块、每个列表独立的账号选择与排序，再加右键菜单——都不需要离开桌面。
 
-Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其呈现在桌面悬浮窗与可选的 Claude Code 状态栏中。选择需要关注的账号、调整顺序，就能随时看到各个受支持周期的已用百分比。
+![五种悬浮样式](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/floating-styles.png)
 
-**当前界面为简体中文。** 英文 README 提供英文使用说明，并保留实际界面中的中文按钮名称。
+## 功能
 
-## 0.7.0 提供什么
-
-| 功能 | 实际行为 |
+| 能力 | 说明 |
 | --- | --- |
-| 五种悬浮样式 | 卡片、玻璃、紧凑、列表、数值（只显示 logo 与百分比）；保存样式与窗口位置。 |
-| 悬浮窗右键菜单 | 打开 Magpie、刷新额度、退出。 |
-| 透明度 | 背景 30%–100%、内容 10%–100% 两个滑块，实时生效并记住。 |
-| 独立的账号选择 | 分别设置悬浮窗与 Claude Code 显示的账号及顺序。 |
-| 集中设置 | 在 Magpie 插件页查看窗口实际运行状态、打开或关闭窗口、选择样式、设置读取间隔。修改后无需重启插件宿主。 |
-| 原生 Magpie 面板 | 点击额度行，通过 `magpie panel` 切换 Magpie 自带的菜单栏面板。 |
-| Claude Code 接入 | 追加额度、只替换可识别的原额度部分、创建额度状态栏，或恢复原配置。 |
-| 识别账号启停状态 | 根据 Magpie 本机状态记录，过滤明确停用的服务商、密钥、登录账号及相关订阅插件。 |
-| 明确的读数状态 | 旧读数、时间未知、读取失败与离线回退都有标记，并显示实际读取时间。 |
-| 自动刷新服务商额度 | 最新读数超过设定时间（5、10、15、30 分钟或关闭）时，插件请求 Magpie 直接查询服务商，而不是长时间显示同一组数字。每分钟最多请求一次，正在刷新时不重复发起。 |
+| 五种悬浮样式 | **卡片**、**玻璃**、**紧凑**、**列表**、**数值**。数值样式不显示标签，只显示百分比，并按周期固定颜色（5 小时 / 周 / 月 / 日）。样式与窗口位置会记住。 |
+| 独立透明度 | 背景与内容透明度分别调节；拖动滑块时悬浮窗实时变化，不必重启。 |
+| 右键菜单 | **打开 Magpie**（已运行时切到前台，未运行时启动并进入插件页）、**刷新额度**、**退出**。 |
+| 双击快捷操作 | 双击账号行刷新额度；双击账号 logo 打开 Magpie。单击仍然是切换 Magpie 原生菜单栏面板。 |
+| 设置页 | 打开/关闭悬浮窗、查看真实运行状态、选样式、设读取间隔、选账号与排序，以及管理 Claude Code 状态栏。 |
+| 账号状态感知 | 自动过滤已停用的服务商、Key、登录和订阅插件；新增账号可以自动纳入。 |
+| 诚实的读数 | 旧读数、未知时间、刷新失败、离线回退都会明确标记并带上时间，不会伪装成新鲜数据。 |
+| 自动刷新额度 | 当最新读数早于所选间隔（5/10/15/30 分钟或关闭）时，请 Magpie 去刷新服务商额度；最多每分钟一次，且不会在另一次刷新进行时叠加。 |
+| Claude Code 状态栏 | 追加额度、只替换可识别的额度片段并保留 HUD 其余内容、创建新状态栏，或恢复原配置；网关不可达时回退到最近一次成功读取。 |
+| 跟随 Magpie 语言 | 悬浮窗、设置页、启动器和原生右键菜单都跟随 Magpie 的语言设置：English、简体中文、繁體中文、日本語、Deutsch。 |
 
-### 插件会动到什么
+## 环境要求
 
-- **自己的本机服务**：页面访问 `127.0.0.1:3483`（可用插件的 `port` 选项改端口）；所有 `/api/*` 路由都要求一次性令牌，只有插件自己的页面（在 HTML 里）拿得到。`/health` 只回答应用名、版本与进程号，不含任何读数。
-- **随 Magpie 停止**：服务跟踪启动过它的宿主进程；Magpie 退出或关闭/移除插件后，它会关闭悬浮窗、停止轮询并退出。插件列表暂时读不到时按未知处理，不会误停。
-- **状态放在插件自己目录**：设置与 HUD 导出的记录保存在 `~/.local/state/magpie-quota-hud`（遵循 `XDG_STATE_HOME`），不占用 Magpie 的配置目录；旧版本会迁移一次。
-- **不擅自创建东西**：不往「应用程序」目录写启动器；不点导出就不会写入 Claude Code，状态栏只读取 Magpie 已保存的读数。
-
-百分比表示**已用**。按次数或金额提供上限的套餐使用 `已用量 ÷ 上限 × 100%` 换算。纯钱包余额、无限额、`Unknown` 占位行与 MCP 工具额度不计入模型额度周期。
+- macOS 13 或更新。
+- 本机运行 [Magpie](https://usemagpie.ai)，且至少有一个会报告额度或余额的账号。
+- Claude Code 可选，只有状态栏功能需要。
 
 ## 安装
 
-需要已安装并运行的本机 Magpie 及其 CLI。悬浮窗需要 **macOS** 和 **Xcode 命令行工具**，首次启动会编译原生窗口辅助程序。插件要求 **Node.js 18+**。
+### 从 Magpie 插件市场
 
-### 从本地目录安装
+打开 **Magpie → 插件**，搜索 **Quota HUD**，在 **Pages / 页面** 分类里安装。然后在侧边栏打开 **额度悬浮窗**。
 
-下载或克隆[本仓库](https://github.com/biedongbin/magpie-quota-hud)，然后**在插件目录内**运行：
-
-```sh
-magpie plugin add "$PWD"
-```
-
-也可以从克隆开始：
+### 从 npm
 
 ```sh
-git clone https://github.com/biedongbin/magpie-quota-hud.git
-cd magpie-quota-hud
-magpie plugin add "$PWD"
+magpie plugin add magpie-quota-hud
 ```
 
-### 通过 Magpie 的 GitHub 集成安装
+包名：[`magpie-quota-hud`](https://www.npmjs.com/package/magpie-quota-hud)。更新：`magpie plugin update`。
 
-Magpie CLI 支持 GitHub 仓库来源：
+## 第一次使用
 
-```sh
-magpie plugin add github:biedongbin/magpie-quota-hud
-```
+1. 在 Magpie 侧边栏打开 **额度悬浮窗**，进入设置页。
+2. 选择要显示的账号、顺序和样式。
+3. 点 **打开悬浮窗**。窗口出现后可以拖到任意位置。
+4. 需要的话，在同一页配置 Claude Code 状态栏。
 
-此方式需要当前环境能够访问该仓库；本地目录安装适用于已经下载好的源码。
+窗口由内容决定大小，不能拖边缩放，所以五种样式都不会出现滚动条。拖动是移动位置，位置会保存。
 
-安装后保持 Magpie 运行，在侧边栏 **Plugins** 分组中打开 **额度悬浮窗 / Quota HUD** 进行设置；悬浮窗里右键可打开插件页、刷新额度或退出。
+## 悬浮窗操作
 
-## 使用悬浮窗
-
-在插件设置的 **悬浮窗** 区域打开或关闭窗口。通过 **显示样式** 切换布局，将 **读取额度间隔** 设为 30 秒、1 分钟、2 分钟或 5 分钟。选择账号并调整顺序后，点击 **保存显示选择**。勾选 **自动显示全部账号** 可自动纳入所有符合条件的账号；手动选择时可以自行控制顺序。
-
-![同一组演示读数在悬浮样式中的效果](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
-
-> 图为前四种；「数值」样式只保留账号 logo 和百分比，窗口宽度随内容自适应；多个限额用不同颜色区分，不再显示窗口名称。
-
-| 样式 | 展示方式 |
+| 操作 | 结果 |
 | --- | --- |
-| **卡片** | 在账号卡片中并列展示各个额度周期。 |
-| **玻璃** | 突出显示使用率最高的周期，其余周期排列在下方。 |
-| **紧凑** | 以紧凑横排方式展示各个周期。 |
-| **列表** | 每行展示一个额度周期。 |
+| 单击账号行 | 切换 Magpie 原生菜单栏面板（等价于 `magpie panel`）。 |
+| 双击账号行 | 立即刷新额度。 |
+| 双击账号 logo | 打开 Magpie：已运行只切前台，未运行则启动并进入插件页。 |
+| 右键任意位置 | 打开 Magpie / 刷新额度 / 退出。 |
+| 拖动 | 移动窗口，位置会自动记住。 |
 
-拖动窗口可以移动位置，位置会自动记住。窗口没有标题栏：右键任意位置会弹出菜单——打开 Magpie（已打开时只切到前台，未打开时启动并进入插件页）、刷新额度、退出。双击数字/账号行刷新额度；双击账号 logo 打开 Magpie。点击额度行会切换 Magpie 原生菜单栏面板，开关语义与 `magpie panel` 相同。
+数值样式的颜色按周期固定，而不是按列：5 小时蓝色、周紫色、月橙色、日绿色，其他粉色。
 
-## 在 Claude Code 状态栏显示额度
+## 设置页
 
-在 **Claude Code 状态栏** 区域勾选账号，用 **↑ / ↓** 调整顺序。本插件直接使用 Magpie 数据，无需安装其他 HUD 工具。
+设置页由插件自己提供（`http://127.0.0.1:3483/settings`），并嵌入 Magpie 的插件页。
 
-| 操作 | 配置变化 |
+- **悬浮窗**：开关、真实运行状态、样式、读取间隔、自动刷新、背景与内容透明度。
+- **显示的账号**：选账号与顺序；**自动显示全部账号** 会把新账号也纳入。
+- **状态栏**：勾选账号、用 ↑/↓ 排序、保存草稿，然后追加 / 替换 / 创建 / 恢复。
+
+![设置页](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/settings.png)
+
+## Claude Code 状态栏
+
+三种用法：
+
+- **追加** —— 保留原状态栏，在末尾加上所选额度。
+- **替换额度部分** —— 保留原 HUD 的模型、上下文等内容，只替换能识别的额度片段。
+- **创建** —— 当前没有其他状态栏命令时，创建一个只显示所选 Magpie 额度的状态栏。
+
+**恢复** 会把插件改动前的配置放回去。
+
+状态栏用 1.1 秒预算读取 Magpie 网关，与选中的原命令并行执行；网关不可达时回退到最近一次成功读取，而不是导出时的旧快照。成功刷新过的读数不会被丢掉。
+
+## 隐私与安全
+
+- **只监听本机。** 服务监听 `127.0.0.1:3483`（可用插件 `port` 选项改端口）。所有 `/api/*` 与 `/control/*` 都要 per-process token，只有插件自己的页面能从 HTML 里拿到；非 JSON 请求体返回 `415`，并校验 Host/Origin。
+- **不自己访问服务商。** 额度数字来自本机 Magpie 网关；唯一的对外动作是请 Magpie 去刷新它自己的服务商轮询。
+- **生命周期有边界。** 服务跟踪加载它的 Magpie 宿主，宿主重启时平滑交接，没有宿主就退出；卸载或停用插件会关闭窗口并释放端口。
+- **本地状态。** 设置与状态栏导出记录在 `~/.local/state/magpie-quota-hud`（`0700`）。Magpie 自己的配置只读 `~/.config/magpie`，不会被改写。
+
+## 语言
+
+界面跟随 **Magpie → 设置 → 语言**（`system` 按 Mac 的语言解析）：
+
+| Magpie 语言 | 界面 |
 | --- | --- |
-| **保存账号草稿** | 只保存账号选择与顺序，不修改 Claude Code 配置。 |
-| **追加到现有状态栏** | 运行原命令，再将所选 Magpie 额度附在原输出之后。 |
-| **替换原额度部分** | 继续运行原 HUD，保留模型、上下文、目录等输出。只替换可识别的额度片段，按账号显示进度条和重置倒计时；无法识别的第三方内容保持原样。 |
-| **创建额度状态栏** | 尚未配置状态栏时，创建一个额度状态栏。 |
-| **恢复原状态栏** | 无论此前使用追加还是覆盖，都恢复接入前的配置。 |
+| English | English |
+| 简体中文 | 简体中文 |
+| 繁體中文 | 繁體中文 |
+| 日本語 | 日本語 |
+| Deutsch | Deutsch |
 
-写入接入配置时，Magpie 网关必须可访问，所选账号的身份也必须仍然可用且唯一。设置、导出记录与备份都放在插件自己的目录 `~/.local/state/magpie-quota-hud`（设置了 `$XDG_STATE_HOME` 时用该目录），更新插件不会丢失。支持通过 `CLAUDE_CONFIG_DIR` 指定 Claude 配置目录。
+悬浮窗、设置页、浏览器启动器和原生右键菜单使用同一语言。
 
-在 Magpie 中停用的本机账号会从悬浮窗与两个账号选择列表中隐藏，导出的状态栏也会检查本机启停状态。重新启用无需重装插件。本机状态过滤不会推断远端 Magpie 实例所提供账号的启停状态。
+## 常见问题
 
-## 读数时间与离线限制
+| 现象 | 处理 |
+| --- | --- |
+| 市场里搜不到 | 市场列表缓存最长 6 小时。重启 Magpie，或删掉 `~/.cache/magpie/plugin-market.json` 后重开插件页。 |
+| 「控制凭证已失效」 | 服务重启过，重新加载插件页；悬浮窗会自己重连。 |
+| 窗口跑到屏幕外 | 删除 `~/.local/state/magpie-quota-hud/float-window.json` 后重新打开。 |
+| 3483 被占用 | 在 Magpie 的插件设置里把 `port` 改到空闲端口。 |
+| 状态栏数字不更新 | 额度只和 Magpie 上次轮询一样新；点「刷新额度」或开启自动刷新。 |
 
-常规轮询与 Claude Code 渲染读取 `/v1/magpie/quotas?kept=1` 返回的**网关已保存额度**，不会请求服务商。缩短读取间隔只会更频繁地检查 Magpie，并不保证服务商读数更新。需要主动刷新时，用右键菜单里的「刷新额度」。
+## 开发
 
-- 原始 `readAt` 有效且距今不足 **15 分钟**时视为新读数。延后读取或明确标旧的额度显示为旧读数；时间缺失或位于未来时保持未知，读取失败也会明确显示。
-- 网关不可访问时，悬浮窗可以保留本机缓存读数，并标记为旧读数或离线状态。
-- Claude Code 状态栏可回退到写入接入配置时保存的快照，并显示 **离线 · 旧读数**。原始读数超过 **24 小时**，或无法确认读数年龄时，显示额度未知，不再展示百分比。
-- 离线渲染不会更新导出快照。要取得当前网关读数，需要恢复与 Magpie 的连接。
+- 运行时：Bun（Magpie 插件宿主）；测试需要 Node.js ≥ 18。
+- 测试：`TOKEN_HUD_SOURCE=/path/to/token-hud node --test test/*.test.mjs`，覆盖服务、状态、额度、状态栏与原生 helper。
+- 架构、威胁模型与审计记录：[docs/architecture.md](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/architecture.md)。
 
-## 设计与需求
+## 许可证
 
-插件的承诺、服务的安全与退出方式、状态存放位置、状态栏可以替换什么，都写在 [docs/architecture.md](https://github.com/biedongbin/magpie-quota-hud/blob/main/docs/architecture.md)。
-
-## 开发与验证
-
-在仓库目录执行：
-
-```sh
-npm test
-npm run check
-```
-
-测试覆盖额度归一化与新旧判断、账号状态过滤、状态栏追加 / 覆盖 / 恢复、导出、本机服务和原生窗口管理。导出测试使用临时 Claude 配置目录。
-
-可选地指定本地 TokenHUD 源码，使用其真实 worker 和渲染器进行兼容测试：
-
-```sh
-TOKEN_HUD_SOURCE=/path/to/token-hud npm test
-```
-
-开发时单独运行本机服务：
-
-```sh
-npm start -- --port 3478
-```
-
-预览打包内容，不发布包：
-
-```sh
-npm pack --dry-run
-```
-
-## 许可
-
-[MIT](LICENSE)。服务商品牌素材说明见[素材声明](web/logos/NOTICE.md)，第三方素材保留各自的许可。
+MIT
