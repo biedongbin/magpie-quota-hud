@@ -177,7 +177,7 @@ test("a command's host, handed a free port, starts no second service", async t =
 });
 
 
-test('a port someone else holds moves the plugin option and serves elsewhere', async t => {
+test("someone else's port fails with the option to change, not a second port", async t => {
   const dir = mkdtempSync(join(tmpdir(), 'quota-portmove-'));
   mkdirSync(join(dir, 'magpie'), { recursive: true });
   mkdirSync(join(dir, 'state'), { recursive: true });
@@ -187,26 +187,17 @@ test('a port someone else holds moves the plugin option and serves elsewhere', a
   const taken = squatter.address().port;
   t.after(() => { squatter.unref(); squatter.close(); });
   const env = { ...process.env, HOME: dir, MAGPIE_CONFIG_DIR: join(dir, 'magpie'), CLAUDE_CONFIG_DIR: join(dir, 'claude'), QHUD_STATE_DIR: join(dir, 'state'), QHUD_PORT: String(taken), MAGPIE_ADDR: '127.0.0.1:1' };
-  const service = spawn(process.execPath, ['server/main.mjs', '--background'], { env, stdio: 'ignore' });
-  t.after(() => { try { service.kill('SIGKILL'); } catch {} });
-  let health = {};
-  let moved = 0;
-  for (let attempt = 0; attempt < 80; attempt++) {
-    const options = JSON.parse(readFileSync(join(dir, 'magpie', 'plugins.json'), 'utf8')).plugins[0].options;
-    if (options.port !== 3483 && options.port !== taken) {
-      moved = options.port;
-      try { health = await (await fetch(`http://127.0.0.1:${moved}/health`, { signal: AbortSignal.timeout(500) })).json(); } catch {}
-      if (health.version) break;
-    }
-    await new Promise(r => setTimeout(r, 100));
-  }
-  assert.ok(moved, 'the plugin option moved off the taken port');
-  assert.notEqual(moved, taken);
-  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(health.version, version, 'the service serves on the new port');
-  if (health.servicePid) { try { process.kill(health.servicePid, 'SIGTERM'); } catch {} }
-  await new Promise(r => { service.once('exit', r); setTimeout(r, 3000); });
+  const service = spawn(process.execPath, ['server/main.mjs', '--background'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let stderr = '';
+  service.stderr.on('data', chunk => { stderr += chunk; });
+  const code = await new Promise(resolve => service.once('exit', resolve));
+  assert.notEqual(code, 0);
+  assert.match(stderr, /被其他应用占用/);
+  assert.match(stderr, /port/);
+  const options = JSON.parse(readFileSync(join(dir, 'magpie', 'plugins.json'), 'utf8')).plugins[0].options;
+  assert.equal(options.port, 3483, 'the review asked for one fixed port; the plugin does not rewrite it');
 });
+
 
 test('an unrecognised install spec never makes the app host look like a command', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'quota-spec-'));

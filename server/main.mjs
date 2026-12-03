@@ -9,15 +9,12 @@
 // shows at http://127.0.0.1:<port>/.
 
 import { createService, defaultPort } from './service.mjs';
-import { createServer } from 'node:net';
-import { magpieDir } from './paths.mjs';
-import { matchesSpec } from './lifecycle.mjs';
 import { close as closeWindow, open as openWindow, refreshLauncher, status as floatStatus } from './float.mjs';
 import { runCommand } from './commands.mjs';
 import { load, save } from './state.mjs';
 import { pluginRoot } from './paths.mjs';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const packageVersion = () => JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -118,35 +115,6 @@ async function waitForPort(url) {
   throw new Error('旧版本没有在 15 秒内退出，请关闭 Magpie 后重试');
 }
 
-// A page service must name a port, so a collision is possible. When the port
-// is someone else's, move this plugin's own `port` option to a free one and
-// serve there: the page reads the option, and magpie's proxy follows it.
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const chosen = probe.address().port;
-      probe.close(() => resolve(chosen));
-    });
-  });
-}
-
-function persistPort(chosen, env = process.env) {
-  const file = join(magpieDir(env), 'plugins.json');
-  let list;
-  try { list = JSON.parse(readFileSync(file, 'utf8')); } catch { return false; }
-  const entry = (list.plugins || []).find(item => matchesSpec(item?.spec, env));
-  if (!entry) return false;
-  entry.options = { ...(entry.options || {}), port: chosen };
-  const temporary = `${file}.${process.pid}.tmp`;
-  try {
-    writeFileSync(temporary, JSON.stringify(list, null, 2) + '\n', { mode: 0o600 });
-    renameSync(temporary, file);
-  } catch { return false; }
-  return true;
-}
-
 const background = args.includes('--background');
 let url = `http://127.0.0.1:${port}/`;
 let svc;
@@ -157,14 +125,9 @@ try {
   if (background && error.code === 'EADDRINUSE') {
     const found = await probe(url);
     if (!found.ours) {
-      // Someone else's port: move ours rather than fight for it.
-      const chosen = await freePort();
-      if (!persistPort(chosen)) throw new Error(`端口 ${port} 被其他应用占用，且无法写入插件选项；请在 Magpie 的插件选项里改 port。`);
-      console.error(`[quota-hud] port ${port} is taken; moved to ${chosen}`);
-      port = chosen;
-      url = `http://127.0.0.1:${port}/`;
-      svc = await createService({ env: process.env, port, hostPid }).start({ waitMs: 0 });
-    } else if (found.version === packageVersion()) {
+      throw new Error(`端口 ${port} 被其他应用占用；请在这个插件的设置里把 port 改成空闲端口。`);
+    }
+    if (found.version === packageVersion()) {
       // A newer magpie host takes over this service before the old one goes:
       // hand it this host's pid, so the service outlives the host it started
       // under instead of dying when magpie retires it.
