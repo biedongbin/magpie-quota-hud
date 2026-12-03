@@ -550,10 +550,29 @@ async function closeWindow() {
   try { await request('api/float/closed', {}); } catch { /* the window still closes */ }
   post({ op: 'close' });
 }
-$('opacity').oninput = e => applyOpacity(Number(e.target.value) / 100);
-$('opacity').onchange = e => mutate('option-result', 'api/settings', { opacity: Number(e.target.value) / 100 }, undefined, () => '已保存背景透明度。');
-$('content-opacity').oninput = e => applyContentOpacity(Number(e.target.value) / 100);
-$('content-opacity').onchange = e => mutate('option-result', 'api/settings', { contentOpacity: Number(e.target.value) / 100 }, undefined, () => '已保存内容透明度。');
+// A drag streams values: each step is coalesced and posted, so the window
+// follows the handle instead of waiting for the pointer to be released.
+let lookTimer, lookPending = null;
+function saveLook(patch, now = false) {
+  lookPending = { ...(lookPending || {}), ...patch };
+  clearTimeout(lookTimer);
+  if (now) flushLook();
+  else lookTimer = setTimeout(flushLook, 60);
+}
+let lookBusy = false;
+async function flushLook() {
+  if (lookBusy || !lookPending) return;
+  lookBusy = true;
+  const patch = lookPending;
+  lookPending = null;
+  try { await request('api/settings', patch); }
+  catch (error) { result('option-result', error.message, true); }
+  finally { lookBusy = false; if (lookPending) flushLook(); }
+}
+$('opacity').oninput = e => { const v = Number(e.target.value) / 100; applyOpacity(v); saveLook({ opacity: v }); };
+$('opacity').onchange = e => saveLook({ opacity: Number(e.target.value) / 100 }, true);
+$('content-opacity').oninput = e => { const v = Number(e.target.value) / 100; applyContentOpacity(v); saveLook({ contentOpacity: v }); };
+$('content-opacity').onchange = e => saveLook({ contentOpacity: Number(e.target.value) / 100 }, true);
 $('style').onclick = e => {
   const button = e.target.closest('[data-style]');
   if (!button || button.disabled || button.getAttribute('aria-checked') === 'true') return;
