@@ -5,16 +5,14 @@ const bridge = !settingsPage && window.webkit?.messageHandlers?.frame;
 const post = message => bridge?.postMessage(message);
 const panel = $('panel');
 if (bridge) document.body.classList.add('native');
-$('close').hidden = !bridge;
 panel.classList.toggle('configuring', settingsPage);
 $('settings-view').hidden = !settingsPage;
 $('overview').hidden = settingsPage;
-$('reveal').hidden = settingsPage;
 if (settingsPage) document.title = '额度悬浮窗设置 · Magpie';
 
 let data, busy = false, refreshing = false;
 let floating = null, floatingOrder = [], picked = [];
-let readVersion = 0, timer, chromeTimer, refreshTimer, readError = '', lastFit = 0;
+let readVersion = 0, timer, readError = '', lastFit = 0;
 let running = null, statusVersion = 0, statusTimer;
 let fittedStyle = '', numbersIdeal = 280, lastWidth = 0;
 const styleNames = new Set(['card', 'glass', 'compact', 'list', 'numbers']);
@@ -417,21 +415,13 @@ async function load(fresh = false) {
   const version = ++readVersion;
   if (fresh) {
     refreshing = true;
-    $('refresh').disabled = true;
-    $('refresh').setAttribute('aria-busy', 'true');
-    clearTimeout(refreshTimer);
-    $('refresh-state').textContent = '刷新中…';
     $('announce').textContent = '正在刷新额度';
   }
   try {
     const next = await request(fresh ? 'api/refresh' : 'api/state', fresh ? {} : undefined);
     if (version === readVersion) {
       accept(next);
-      if (fresh) {
-        const message = next.magpie.error ? '刷新失败' : '已刷新';
-        $('refresh-state').textContent = message;
-        $('announce').textContent = message;
-      }
+      if (fresh) $('announce').textContent = next.magpie.error ? '刷新失败' : '已刷新';
     }
   } catch (e) {
     if (version === readVersion) {
@@ -443,15 +433,9 @@ async function load(fresh = false) {
       readError = e.status === 403 ? '控制凭证已失效，请重新打开插件页' : e.message;
       showConnection();
       renderOverview();
-      if (fresh) $('refresh-state').textContent = '刷新失败';
     }
   } finally {
-    if (fresh) {
-      refreshing = false;
-      $('refresh').disabled = busy;
-      $('refresh').removeAttribute('aria-busy');
-      refreshTimer = setTimeout(() => { $('refresh-state').textContent = ''; }, 5000);
-    }
+    if (fresh) refreshing = false;
     schedule();
   }
 }
@@ -460,7 +444,6 @@ async function mutate(id, path, body, committed, success) {
   busy = true;
   ++readVersion;
   clearTimeout(timer);
-  $('refresh').disabled = true;
   for (const button of styleButtons()) button.disabled = true;
   renderSettings();
   result(id, id === 'style-result' ? '' : '正在保存…');
@@ -472,7 +455,6 @@ async function mutate(id, path, body, committed, success) {
     result(id, e.message, true);
   } finally {
     busy = false;
-    $('refresh').disabled = refreshing;
     syncStylePicker();
     renderSettings();
     schedule();
@@ -497,25 +479,6 @@ async function openMagpie(path, label) {
 }
 function openPluginSettings() { return openMagpie('api/plugin-settings', '插件设置'); }
 function openQuotaPanel() { return openMagpie('api/magpie-panel', 'Magpie 额度面板'); }
-function reveal() {
-  clearTimeout(chromeTimer);
-  $('toolbar').hidden = false;
-  $('reveal').hidden = true;
-  $('reveal').setAttribute('aria-expanded', 'true');
-  fit();
-}
-function hideLater() {
-  clearTimeout(chromeTimer);
-  if (settingsPage || $('toolbar').hidden) return;
-  chromeTimer = setTimeout(() => {
-    chromeTimer = null;
-    if (settingsPage || (keyboardNavigation && $('toolbar').contains(document.activeElement))) return;
-    $('toolbar').hidden = true;
-    $('reveal').hidden = false;
-    $('reveal').setAttribute('aria-expanded', 'false');
-    fit();
-  }, 5000);
-}
 function fit() {
   if (!bridge) return;
   const height = Math.ceil(panel.getBoundingClientRect().height);
@@ -523,7 +486,7 @@ function fit() {
   const wanted = style === 'numbers' ? numbersIdeal : style === 'compact' ? 300 : 340;
   const widthChanged = data && (fittedStyle !== style || wanted !== lastWidth);
   if (height === lastFit && !widthChanged) return;
-  const message = { op: 'fit', height, style, titleVisible: !$('toolbar').hidden };
+  const message = { op: 'fit', height, style, titleVisible: true };
   if (widthChanged) {
     message.width = wanted;
     fittedStyle = style;
@@ -537,13 +500,6 @@ async function closeWindow() {
   try { await request('api/float/closed', {}); } catch { /* the window still closes */ }
   post({ op: 'close' });
 }
-$('reveal').onclick = e => {
-  reveal();
-  if (e.detail === 0) $('refresh').focus();
-};
-$('reveal').addEventListener('pointermove', e => {
-  if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) reveal();
-});
 $('style').onclick = e => {
   const button = e.target.closest('[data-style]');
   if (!button || button.disabled || button.getAttribute('aria-checked') === 'true') return;
@@ -562,8 +518,6 @@ $('open-quota').onclick = openQuotaPanel;
 $('cards').onclick = e => {
   if (e.detail <= 1 && !e.target.closest('button') && !$('open-quota').hidden) openQuotaPanel();
 };
-$('refresh').onclick = () => load(true);
-$('close').onclick = closeWindow;
 for (const kind of ['floating', 'hud']) {
   $(`${kind}-pick`).onchange = e => changePick(kind, e.target);
 }
@@ -598,7 +552,6 @@ if (bridge) {
     if (Math.hypot(e.clientX - dragOrigin.x, e.clientY - dragOrigin.y) < 4) return;
     dragOrigin = null;
     dragged = true;
-    if ($('toolbar').hidden) reveal();
     post({ op: 'drag' });
   });
   panel.addEventListener('click', e => {
@@ -606,9 +559,7 @@ if (bridge) {
   }, true);
   for (const event of ['pointerup', 'pointercancel']) panel.addEventListener(event, () => { dragOrigin = null; });
 }
-let keyboardNavigation = false;
 if (!settingsPage) {
-  panel.addEventListener('pointerdown', () => { keyboardNavigation = false; });
   panel.addEventListener('contextmenu', e => {
     e.preventDefault();
     e.stopPropagation();
@@ -619,18 +570,7 @@ if (!settingsPage) {
     else if (action === 'refresh') load(true);
     else if (action === 'close') closeWindow();
   };
-  panel.addEventListener('pointerenter', () => clearTimeout(chromeTimer));
-  panel.addEventListener('pointerleave', hideLater);
-  window.addEventListener('native-pointer', event => {
-    if (event.detail.inside) { clearTimeout(chromeTimer); chromeTimer = null; }
-    else if (!chromeTimer && !$('toolbar').hidden) {
-      keyboardNavigation = false;
-      hideLater();
-    }
-  });
-  panel.addEventListener('focusout', () => { if (!panel.matches(':hover')) hideLater(); });
   document.addEventListener('keydown', e => {
-    keyboardNavigation = true;
     if (e.key === 'Escape' && bridge) closeWindow();
   });
   new ResizeObserver(fit).observe(panel);
