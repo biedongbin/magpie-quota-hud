@@ -267,6 +267,16 @@ test('four floating layouts round trip while other preferences are retained', as
   assert.equal(savedOpacity.contentOpacity, 0.4);
 });
 
+test('the appearance long poll answers as soon as a slider is saved', async () => {
+  const pending = fetch(base + '/api/events', { headers: auth });
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const saved = await post('/api/settings', { contentOpacity: 0.5 });
+  assert.equal(saved.status, 200);
+  const answer = await pending;
+  assert.equal(answer.status, 200);
+  assert.equal((await answer.json()).contentOpacity, 0.5);
+});
+
 test('the refresh interval is kept within bounds', async () => {
   const ok = await post('/api/settings', { refreshSeconds: 120 });
   assert.equal(ok.body.settings.refreshSeconds, 120);

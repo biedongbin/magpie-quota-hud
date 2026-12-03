@@ -91,6 +91,13 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
   // change, and the new host must hand its pid over before the old one goes,
   // so the service follows the newest host instead of dying with the first.
   const hosts = new Map();
+  // Open appearance streams: a settings save reaches every floating window at
+  // once, so the new opacity is visible without waiting for a poll.
+  const appearanceWaiters = new Set();
+  const appearance = () => { const s = loadState(env); return { opacity: s.opacity, contentOpacity: s.contentOpacity, style: s.style }; };
+  function pushAppearance() {
+    for (const waiter of appearanceWaiters) waiter.respond();
+  }
   const hostAlive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
   const hostMark = pid => {
     try { return execFileSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 2000 }).trim(); }
@@ -277,6 +284,24 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       if (path === '/api/state') return json(res, 200, await payload());
       if (path === '/api/window') return json(res, 200, { running: float.status(env).running, accountsRevision: accountRevision() });
       if (path === '/api/preferences') return json(res, 200, {revision: preferencesRevision(loadState(env), accountRevision())});
+      if (path === '/api/appearance') return json(res, 200, appearance());
+      if (path === '/api/events') {
+        // Long poll: the response is held until the appearance changes (or 25s
+        // pass), so a saved slider reaches the window in one round trip.
+        let timer;
+        const waiter = {
+          respond() {
+            if (!appearanceWaiters.delete(waiter)) return;
+            clearTimeout(timer);
+            json(res, 200, appearance());
+          },
+        };
+        appearanceWaiters.add(waiter);
+        timer = setTimeout(() => waiter.respond(), 25_000);
+        timer.unref?.();
+        res.on('close', () => { clearTimeout(timer); appearanceWaiters.delete(waiter); });
+        return;
+      }
       if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
       const asset = assets.get(path);
       if (!asset) throw invalid('not found', 404);
@@ -358,7 +383,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;
         const auto = body.autoRefreshSeconds;
         if (auto === 0 || (Number.isInteger(auto) && auto >= 60 && auto <= 3600)) patch.autoRefreshSeconds = auto;
-        if (Object.keys(patch).length) saveState(patch, env);
+        if (Object.keys(patch).length) { saveState(patch, env); pushAppearance(); }
         break;
       }
       default: throw invalid('not found', 404);

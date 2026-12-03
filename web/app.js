@@ -187,6 +187,37 @@ function applyOpacity(value) {
   if ($('opacity')) $('opacity').value = String(Math.round(alpha * 100));
   if ($('opacity-value')) $('opacity-value').textContent = `${Math.round(alpha * 100)}%`;
 }
+let appearanceAbort;
+function applyAppearance(look) {
+  if (!look) return;
+  applyOpacity(look.opacity);
+  applyContentOpacity(look.contentOpacity);
+  if (data && look.style && look.style !== data.settings.style) { data.settings.style = look.style; renderOverview(); }
+}
+// The settings page and the floating window are separate WebViews. The
+// service holds this request open and answers the moment an appearance is
+// saved, so a dragged slider updates the window without polling.
+function watchAppearance() {
+  if (!bridge || settingsPage || appearanceAbort) return;
+  const controller = new AbortController();
+  appearanceAbort = controller;
+  const loop = async () => {
+    while (!controller.signal.aborted) {
+      try {
+        const res = await fetch(new URL('api/events', location.href), {
+          headers: controlToken ? { 'X-Quota-Control': controlToken } : {}, signal: controller.signal,
+        });
+        if (res.status === 403) { reloadForToken(); return; }
+        if (!res.ok) throw new Error('appearance');
+        applyAppearance(await res.json());
+      } catch {
+        if (controller.signal.aborted) return;
+        await new Promise(r => setTimeout(r, 800));
+      }
+    }
+  };
+  loop();
+}
 function applyContentOpacity(value) {
   const alpha = Math.min(1, Math.max(0.1, Number(value) || 1));
   panel.style.setProperty('--content-alpha', String(alpha));
@@ -372,6 +403,7 @@ async function readWindowStatus() {
 function accept(next, committed) {
   applyOpacity(next.settings?.opacity ?? 1);
   applyContentOpacity(next.settings?.contentOpacity ?? 1);
+  watchAppearance();
   if (!data || committed === 'floating' || same(floatingOrder, data.floatingOrder || [])) floatingOrder = [...(next.floatingOrder || [])];
   if (!data || committed === 'floating' || same(floating, data.floatingSelection ?? null)) floating = next.floatingSelection ?? null;
   if (!data || committed === 'hud' || same(picked, data.selection)) picked = [...next.selection];
