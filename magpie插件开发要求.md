@@ -555,7 +555,7 @@ bun scripts/listed.mjs upstream/main
       "icon": "https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/page/icon.svg",
       "summary": {
         "en": "Every Magpie account's quota windows at a glance, on the desktop and in Claude Code. A floating macOS panel in four styles, plus the same percentages in Claude Code's status line: append, replace only the quota part, or restore the original. Disabled accounts are filtered, old readings are marked, and Magpie is asked to refresh when a reading falls behind.",
-        "zh": "一眼看到每个 Magpie 账号的额度周期：macOS 悬浮窗支持卡片、玻璃、紧凑、列表四种样式，也能把同样的已用百分比放进 Claude Code 状态栏——追加、只替换额度部分，或恢复原样。自动过滤已停用账号、标记旧读数，并在读数落后时请求 Magpie 刷新。"
+        "zh": "一眼看到每个 Magpie 账号的额度周期：macOS 悬浮窗支持卡片、玻璃、紧凑、列表、数值五种样式，也能把同样的已用百分比放进 Claude Code 状态栏——追加、只替换额度部分，或恢复原样。自动过滤已停用账号、标记旧读数，并在读数落后时请求 Magpie 刷新。"
       }
     },
 ```

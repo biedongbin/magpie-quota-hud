@@ -17,7 +17,7 @@ let floating = null, floatingOrder = [], picked = [];
 let readVersion = 0, timer, chromeTimer, refreshTimer, readError = '', lastFit = 0;
 let running = null, statusVersion = 0, statusTimer;
 let fittedStyle = '';
-const styleNames = new Set(['card', 'glass', 'compact', 'list']);
+const styleNames = new Set(['card', 'glass', 'compact', 'list', 'numbers']);
 const logoProviders = new Set(['codex', 'zcode', 'ollama-cloud', 'clinepass']);
 const measure = document.createElement('canvas').getContext('2d');
 const pickStructures = new Map();
@@ -138,6 +138,15 @@ function compactMetrics(section, account, metrics) {
   }
   section.append(accountName(account), grid);
 }
+function numbersMetrics(section, account, metrics) {
+  // Numbers only: the provider's mark, then each window's percentage. Two
+  // windows or more also say which window each number belongs to (5h|week|month).
+  section.title = [account.label, metrics.map(m => `${m.label} ${m.value}`).join(' · '), age(account.readAt)].filter(Boolean).join(' · ');
+  const box = el('div', 'numbers-metrics');
+  if (metrics.length > 1) box.append(el('div', 'numbers-labels', metrics.map(m => m.short).join('|')));
+  box.append(el('div', 'numbers-values', metrics.map(m => m.value).join('|')));
+  section.append(accountName(account, false), box);
+}
 function listMetrics(section, account, metrics) {
   for (const m of metrics) {
     const row = metric(m);
@@ -153,9 +162,15 @@ function columnWidth(texts, font, extra, min, max) {
 function currentStyle() {
   return styleNames.has(data?.settings?.style) ? data.settings.style : 'card';
 }
+function styleButtons() {
+  return [...document.querySelectorAll('#style [data-style]')];
+}
 function syncStylePicker() {
-  $('style').value = currentStyle();
-  $('style').disabled = !data || busy;
+  const current = currentStyle();
+  for (const button of styleButtons()) {
+    button.setAttribute('aria-checked', String(button.dataset.style === current));
+    button.disabled = !data || busy;
+  }
 }
 function renderOverview() {
   if (!data || settingsPage) return;
@@ -171,7 +186,7 @@ function renderOverview() {
     cards.style.setProperty('--name-width', `${columnWidth(rows.map(row => row.account.label), 10.5, 19, 50, 90)}px`);
     if (layout === 'list') cards.style.setProperty('--period-width', `${columnWidth(rows.flatMap(row => row.metrics.map(m => m.short)), 10, 0, 18, 44)}px`);
   }
-  const render = { card: cardMetrics, glass: glassMetrics, compact: compactMetrics, list: listMetrics }[layout];
+  const render = { card: cardMetrics, glass: glassMetrics, compact: compactMetrics, list: listMetrics, numbers: numbersMetrics }[layout];
   const nodes = rows.map(({ account, metrics }) => {
     const section = el('article', readingStatus(account) ? 'account old' : 'account');
     section.setAttribute('aria-label', account.label);
@@ -428,7 +443,7 @@ async function mutate(id, path, body, committed, success) {
   ++readVersion;
   clearTimeout(timer);
   $('refresh').disabled = true;
-  $('style').disabled = true;
+  for (const button of styleButtons()) button.disabled = true;
   renderSettings();
   result(id, id === 'style-result' ? '' : '正在保存…');
   try {
@@ -491,7 +506,7 @@ function fit() {
   if (height === lastFit && !widthChanged) return;
   const message = { op: 'fit', height, style, titleVisible: !$('toolbar').hidden };
   if (widthChanged) {
-    message.width = style === 'compact' ? 300 : 340;
+    message.width = style === 'compact' ? 300 : style === 'numbers' ? 280 : 340;
     fittedStyle = style;
   }
   post(message);
@@ -509,10 +524,20 @@ $('reveal').onclick = e => {
 $('reveal').addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) reveal();
 });
-$('style').onchange = e => {
-  const choice = e.target.value;
-  mutate('style-result', 'api/settings', { style: choice }, undefined, () => '已保存悬浮窗样式。');
+$('style').onclick = e => {
+  const button = e.target.closest('[data-style]');
+  if (!button || button.disabled || button.getAttribute('aria-checked') === 'true') return;
+  mutate('style-result', 'api/settings', { style: button.dataset.style }, undefined, () => '已保存悬浮窗样式。');
 };
+$('style').addEventListener('keydown', e => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  const buttons = styleButtons();
+  const index = buttons.indexOf(document.activeElement);
+  if (index < 0) return;
+  e.preventDefault();
+  const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+  buttons[(index + step + buttons.length) % buttons.length].focus();
+});
 $('open-quota').onclick = openQuotaPanel;
 $('cards').onclick = e => {
   if (e.detail <= 1 && !e.target.closest('button') && !$('open-quota').hidden) openQuotaPanel();

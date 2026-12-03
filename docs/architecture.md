@@ -22,7 +22,7 @@
 
 | 能力 | 承诺 | 实现 |
 | --- | --- | --- |
-| 四种悬浮样式 | 卡片 / 玻璃 / 紧凑 / 列表，样式与窗口位置持久化 | `web/app.js`、`helper/float.m`、`server/state.mjs` |
+| 五种悬浮样式 | 卡片 / 玻璃 / 紧凑 / 列表 / 数值（logo + 百分比，多窗口 `5h|week|month` / `30%|25%|40%`），样式与窗口位置持久化 | `web/app.js`、`helper/float.m`、`server/state.mjs` |
 | 百分比口径 | 有上限的按次数/金额额度用 `已用 ÷ 上限 × 100%`；纯余额、无限额、`Unknown` 占位、MCP 工具额度不计入周期 | `server/quotas.mjs` |
 | 集中设置 | 窗口开关与真实状态、样式、读取间隔、自动刷新间隔、账号与排序、状态栏导出、可选启动器 | `server/service.mjs`、`web/index.html` |
 | 原生面板联动 | 点击额度行调用 `magpie panel` | `server/magpie-ui.mjs` |
@@ -136,6 +136,7 @@ npm pack
 
 ## 12. 变更记录
 
+- **0.10.2**（2026-12-03）：设置页样式改为单选卡片；新增第五种「数值」样式（logo + 百分比，多窗口显示 `5h|week|month` / `30%|25%|40%`）。
 - **0.10.1**（2026-12-03）：沙箱 iframe 内不再使用 sessionStorage（会抛 “The operation is insecure.”），403 改用 URL 重试标记。
 - **0.10.0**（2026-12-03）：端口改为 3483；宿主交棒（新宿主登记 PID，全部宿主退出才停）；命令宿主不启动服务；窗口归属校验；`hud-fetch` 的 Windows 路径修正。
 - **0.9.0**（2026-12-02）：端口改为 3479 并可配置；修复 Windows/Linux 上把 `plugins.json` 找错目录导致的误停；服务随 Magpie 宿主进程退出；缺失列表按 `unknown` 处理。

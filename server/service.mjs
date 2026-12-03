@@ -353,7 +353,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       case '/api/settings': {
         const patch = {};
         if (Object.hasOwn(body, 'style')) {
-          if (!panelStyles.includes(body.style)) throw invalid('请选择卡片、玻璃、紧凑或列表样式。');
+          if (!panelStyles.includes(body.style)) throw invalid('请选择卡片、玻璃、紧凑、列表或数值样式。');
           patch.style = body.style;
         }
         const seconds = body.refreshSeconds;

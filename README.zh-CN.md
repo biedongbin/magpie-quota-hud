@@ -18,7 +18,7 @@ Magpie 额度悬浮窗读取本机 Magpie 网关已经保存的额度，将其�
 
 | 功能 | 实际行为 |
 | --- | --- |
-| 四种悬浮样式 | 卡片、玻璃、紧凑、列表；保存样式与窗口位置。 |
+| 五种悬浮样式 | 卡片、玻璃、紧凑、列表、数值（只显示 logo 与百分比）；保存样式与窗口位置。 |
 | 独立的账号选择 | 分别设置悬浮窗与 Claude Code 显示的账号及顺序。 |
 | 集中设置 | 在 Magpie 插件页查看窗口实际运行状态、打开或关闭窗口、选择样式、设置读取间隔，并按需创建「应用程序」目录里的启动器。修改后无需重启插件宿主。 |
 | 原生 Magpie 面板 | 点击额度行，通过 `magpie panel` 切换 Magpie 自带的菜单栏面板。 |
@@ -72,7 +72,9 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 在插件设置的 **悬浮窗** 区域打开或关闭窗口。通过 **显示样式** 切换布局，将 **读取额度间隔** 设为 30 秒、1 分钟、2 分钟或 5 分钟。选择账号并调整顺序后，点击 **保存显示选择**。勾选 **自动显示全部账号** 可自动纳入所有符合条件的账号；手动选择时可以自行控制顺序。
 
-![同一组演示读数在四种悬浮样式中的效果](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
+![同一组演示读数在悬浮样式中的效果](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
+
+> 图为前四种；「数值」样式只保留账号 logo 和百分比，多窗口显示为 `5h|week|month` / `30%|25%|40%`。
 
 | 样式 | 展示方式 |
 | --- | --- |

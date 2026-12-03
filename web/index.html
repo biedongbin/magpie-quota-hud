@@ -32,7 +32,15 @@
           <p id="window-result" class="result" role="status"></p>
           <div class="option"><span id="launcher-note">未创建启动器</span><button id="launcher" class="secondary" type="button">创建启动器</button></div>
           <p class="note">可选。在「应用程序」目录创建一个双击即可打开悬浮窗的应用。</p>
-          <div class="option"><label for="style">显示样式</label><select id="style"><option value="card">卡片</option><option value="glass">玻璃</option><option value="compact">紧凑</option><option value="list">列表</option></select></div>
+          <div class="option styles"><span class="option-label">显示样式</span>
+            <div id="style" class="style-grid" role="radiogroup" aria-label="显示样式">
+              <button type="button" class="style-choice" role="radio" data-style="card" aria-checked="false">卡片<small>完整信息</small></button>
+              <button type="button" class="style-choice" role="radio" data-style="glass" aria-checked="false">玻璃<small>半透明</small></button>
+              <button type="button" class="style-choice" role="radio" data-style="compact" aria-checked="false">紧凑<small>单行</small></button>
+              <button type="button" class="style-choice" role="radio" data-style="list" aria-checked="false">列表<small>逐条列出</small></button>
+              <button type="button" class="style-choice" role="radio" data-style="numbers" aria-checked="false">数值<small>只显示百分比</small></button>
+            </div>
+          </div>
           <p id="style-result" class="result" role="status"></p>
           <div class="option"><label for="every">读取额度间隔</label><select id="every"><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
           <div class="option"><label for="auto">自动刷新额度</label><select id="auto"><option value="0">关闭</option><option value="300">5 分钟</option><option value="600">10 分钟</option><option value="900">15 分钟</option><option value="1800">30 分钟</option></select></div>

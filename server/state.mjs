@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { stateDir, stateFile } from './paths.mjs';
 import { allowanceWindows } from './quotas.mjs';
 
-export const panelStyles = ['card', 'glass', 'compact', 'list'];
+export const panelStyles = ['card', 'glass', 'compact', 'list', 'numbers'];
 
 const defaults = {
   style: 'card',

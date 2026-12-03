@@ -247,7 +247,7 @@ test('a request from another site is refused', async () => {
 
 test('four floating layouts round trip while other preferences are retained', async () => {
   assert.equal((await get('/api/state')).body.settings.style, 'card');
-  for (const style of ['glass', 'compact', 'list', 'card']) {
+  for (const style of ['glass', 'compact', 'list', 'numbers', 'card']) {
     const r = await post('/api/settings', { style });
     assert.equal(r.status, 200);
     assert.equal(r.body.settings.style, style);
