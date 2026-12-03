@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { binaryPath, build, close, ensureLauncher, launcherPath, open, ownedBy, readPid, runningPid, sourcePath, status } from '../server/float.mjs';
+import { binaryPath, build, close, open, ownedBy, readPid, runningPid, sourcePath, status } from '../server/float.mjs';
 import { stateDir } from '../server/paths.mjs';
 
 const mac = { skip: process.platform !== 'darwin' && 'macOS only' };
@@ -40,30 +40,12 @@ test('a stale PID or an unrelated command argument never identifies the panel', 
   process.kill(other.pid, 0);
 });
 
-test('launcher preserves a same-name unrelated application', mac, (t) => {
+test('repeated opens retain a single owner and a closed helper can be reopened', mac, async (t) => {
   const env = sandbox(t);
-  const info = join(launcherPath(env), 'Contents', 'Info.plist');
-  mkdirSync(dirname(info), { recursive: true });
-  writeFileSync(info, 'foreign');
-  assert.throws(() => ensureLauncher('http://127.0.0.1:1234/', env), /同名应用/);
-  assert.equal(readFileSync(info, 'utf8'), 'foreign');
-});
-
-test('LaunchServices reopens a terminated helper and repeated opens retain a single owner', mac, async (t) => {
-  const env = sandbox(t);
-  let requested = 0;
-  const server = createServer(async (req, res) => {
-    if (req.url === '/api/float' && req.method === 'POST') {
-      let body = '';
-      for await (const chunk of req) body += chunk;
-      if (JSON.parse(body).open === true) { open(url, env); requested++; }
-    }
-    res.end('<html><title>Native fixture</title></html>');
-  });
+  const server = createServer((req, res) => res.end('<html><title>Native fixture</title></html>'));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${server.address().port}/`;
   try {
-    ensureLauncher(url, env);
     const one = open(url, env);
     assert.equal(one.started, true);
     assert.equal(runningPid(env), one.pid);
@@ -74,12 +56,9 @@ test('LaunchServices reopens a terminated helper and repeated opens retain a sin
     assert.deepEqual(close(env), { closed: true });
     assert.equal(runningPid(env), 0);
     assert.equal(existsSync(join(stateDir(env), 'float.pid')), false);
-    await exec('/usr/bin/open', ['-g', launcherPath(env)], { timeout: 12000 });
-    // The launcher runs the panel itself: no HTTP route, nothing to authenticate.
-    for (let attempt = 0; attempt < 80; attempt++) { const pid = runningPid(env); if (pid && pid !== one.pid) break; await new Promise(r => setTimeout(r, 100)); }
-    assert.equal(requested, 0);
-    assert.ok(runningPid(env));
-    assert.notEqual(runningPid(env), one.pid);
+    const again = open(url, env);
+    assert.equal(again.started, true);
+    assert.equal(runningPid(env), again.pid);
   } finally {
     close(env);
     server.closeAllConnections();

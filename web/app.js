@@ -323,10 +323,6 @@ function renderSettings() {
   $('export-off').disabled = busy || !active || !!data.hud.error;
   const seconds = String(data.settings.refreshSeconds);
   if (![...$('every').options].some(o => o.value === seconds)) $('every').add(new Option(`${seconds} 秒`, seconds));
-  const launcher = data.launcher || {};
-  $('launcher-note').textContent = launcher.exists ? '已创建「Magpie 额度悬浮窗」启动器' : '未创建启动器';
-  $('launcher').textContent = launcher.exists ? '删除启动器' : '创建启动器';
-  $('launcher').disabled = busy || data.mac === false;
   $('every').value = seconds;
   $('every').disabled = busy;
   const auto = String(data.settings.autoRefreshSeconds ?? 300);
@@ -578,10 +574,6 @@ $('export').onclick = () => exportHud('statusline');
 $('export-replace').onclick = () => exportHud('replace');
 $('export-off').onclick = () => exportHud('off');
 $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
-$('launcher').onclick = () => {
-  const create = !data?.launcher?.exists;
-  mutate('option-result', 'api/launcher', { create }, undefined, () => create ? '已创建启动器。' : '已删除启动器。');
-};
 $('auto').onchange = () => mutate('option-result', 'api/settings', { autoRefreshSeconds: Number($('auto').value) }, undefined, () => Number($('auto').value) ? '已开启自动刷新。' : '已关闭自动刷新。');
 $('toggle-float').onclick = async () => {
   if (busy || running === null) return;

@@ -227,8 +227,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
       float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style },
-      launcher: float.launcherStatus(env),
-      platform: process.platform, mac: isMac,
+      platform: process.platform,
     };
   }
   async function handle(req, res) {
@@ -331,15 +330,6 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       case '/api/host': {
         if (!registerHost(Number(body.pid))) throw invalid('无效的宿主进程。');
         return json(res, 200, { hosts: hosts.size });
-      }
-      case '/api/launcher': {
-        if (typeof body.create !== 'boolean') throw invalid('需要指定是否创建启动器。');
-        try {
-          if (body.create) float.ensureLauncher(service.url, env);
-          else float.removeLauncher(env);
-        } catch (e) { throw invalid(e.message); }
-        const state = await payload();
-        return json(res, 200, { launcher: state.launcher, state });
       }
       case '/api/shutdown': {
         res.writeHead(202, { 'content-type':'application/json; charset=utf-8' });

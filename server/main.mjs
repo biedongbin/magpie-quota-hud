@@ -9,7 +9,7 @@
 // shows at http://127.0.0.1:<port>/.
 
 import { createService, defaultPort } from './service.mjs';
-import { close as closeWindow, open as openWindow, refreshLauncher, status as floatStatus } from './float.mjs';
+import { close as closeWindow, open as openWindow, status as floatStatus } from './float.mjs';
 import { runCommand } from './commands.mjs';
 import { load, save } from './state.mjs';
 import { pluginRoot } from './paths.mjs';
@@ -148,9 +148,6 @@ try {
   } else {
     throw error;
   }
-}
-if (isMac) {
-  try { refreshLauncher(svc.url); } catch (error) { console.error('[quota-hud]', error.message); }
 }
 await executeHostOptions(svc.url);
 console.log(`额度悬浮窗 · ${svc.url}`);

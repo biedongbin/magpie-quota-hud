@@ -20,7 +20,7 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 | --- | --- |
 | Four floating layouts | Card, glass, compact, and list, with a saved layout and window position. |
 | Separate account selections | Choose and order accounts independently for the floating window and Claude Code. |
-| Central settings | Open/close the window, see its actual running state, choose a layout, set the reading interval, and create the optional applications-folder launcher from Magpie’s plugin page. Changes apply without restarting the plugin host. |
+| Central settings | Open/close the window, see its actual running state, choose a layout, and set the reading interval from Magpie’s plugin page. Changes apply without restarting the plugin host. |
 | Native Magpie panel | Click a quota row to toggle Magpie’s own menu-bar panel through `magpie panel`. |
 | Claude Code integration | Append quotas, replace recognizable quota sections while preserving other HUD content, create a status line, or restore the original configuration. |
 | Account status awareness | Explicitly disabled local providers, keys, logins, and associated subscription plugins are filtered using Magpie’s local status records. |
@@ -32,7 +32,7 @@ Magpie Quota HUD turns the quota readings already held by your local Magpie gate
 - **Its own loopback service.** The page talks to `127.0.0.1:3483` (the plugin's `port` option moves it); every `/api/*` route needs a per-process token, which only the plugin's own pages receive (in their HTML). `/health` answers the application name, version and service pid — never a reading.
 - **It stops when you stop it.** The service checks Magpie's plugin list; switched off or removed in Magpie, it closes the floating window, stops its timers, closes the port, and exits. A list that cannot be read stops it after ten minutes, so a removed plugin cannot keep polling vendors either.
 - **State lives in the plugin.** Settings and the HUD export record are kept in the plugin's own directory (`.state/`), not in Magpie's config folder. An upgrade from 0.6.x moves the old folder once.
-- **Nothing is created unasked.** The `Magpie 额度悬浮窗` launcher in your Applications folder is opt-in, from the plugin page; the plugin never writes to Claude Code without the export button, and the status line only reads Magpie's kept readings.
+- **Nothing is created unasked.** Nothing is added to your Applications folder; the plugin never writes to Claude Code without the export button, and the status line only reads Magpie's kept readings.
 
 Usage percentages mean **used**, not remaining. For capped request counts or monetary allowances, the plugin calculates `used amount / limit × 100%`. Wallet-only balances, unlimited allowances, `Unknown` placeholders, and MCP tool quotas are excluded from model quota windows.
 
@@ -66,7 +66,7 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 This requires access to the repository from your environment. Use the local-directory installation when you already have the source.
 
-After installation, keep Magpie running. Open **额度悬浮窗 / Quota HUD** in the sidebar’s **Plugins** group to configure the plugin, including the optional **Magpie 额度悬浮窗** launcher in your Applications folder (created only when you ask for it).
+After installation, keep Magpie running. Open **额度悬浮窗 / Quota HUD** in the sidebar’s **Plugins** group to configure the plugin; right-click the floating window to open that page, refresh, or quit.
 
 ## Use the floating window
 

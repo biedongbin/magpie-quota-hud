@@ -229,8 +229,8 @@ test('every data route needs the token; only the bootstrap pages are open', asyn
     assert.equal((await fetch(base + path, { headers: { 'x-quota-control': 'wrong' } })).status, 403, path + ' with a wrong token');
     assert.equal((await fetch(base + path, { headers: { 'x-quota-control': pageToken } })).status, 200, path + ' with the page token');
   }
-  for (const body of [{ style: 'card' }, { mode: 'off' }, { autoRefreshSeconds: 300 }, { create: false }]) {
-    const path = Object.hasOwn(body, 'style') ? '/api/settings' : Object.hasOwn(body, 'mode') ? '/api/hud' : Object.hasOwn(body, 'create') ? '/api/launcher' : '/api/settings';
+  for (const body of [{ style: 'card' }, { mode: 'off' }, { autoRefreshSeconds: 300 }]) {
+    const path = Object.hasOwn(body, 'style') ? '/api/settings' : Object.hasOwn(body, 'mode') ? '/api/hud' : '/api/settings';
     assert.equal((await post(path, body, { 'x-quota-control': 'wrong' })).status, 403, path + ' must refuse a wrong token');
   }
   assert.equal((await fetch(base + '/health')).status, 200);
