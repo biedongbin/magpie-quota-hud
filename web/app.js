@@ -174,7 +174,7 @@ function measureNumbersWidth(rows) {
       + Math.max(0, metrics.length - 1) * 11;
     widest = Math.max(widest, 16 + 6 + text);
   }
-  return Math.min(340, Math.max(130, Math.ceil(widest + 20)));
+  return Math.min(340, Math.max(130, Math.ceil(widest + 17)));
 }
 function columnWidth(texts, font, extra, min, max) {
   measure.font = `${font}px -apple-system, BlinkMacSystemFont, sans-serif`;
