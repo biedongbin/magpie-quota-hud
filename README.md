@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/languages-English_·_简体中文_·_繁體中文_·_日本語_·_Deutsch-green?style=flat-square" alt="Five interface languages" />
 </p>
 
-[![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.gif)](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.mp4)
+![Quota HUD demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.gif)
 
 **[Watch the English demo](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-en.mp4)** · [中文演示](https://raw.githubusercontent.com/biedongbin/magpie-quota-hud/main/docs/videos/magpie-quota-hud-zh-CN.mp4)
 
