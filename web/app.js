@@ -143,13 +143,10 @@ function numbersMetrics(section, account, metrics) {
   // windows or more also say which window each number belongs to (5h|week|month),
   // each window in its own colour so they read apart at a glance.
   section.title = [account.label, metrics.map(m => `${m.label} ${m.value}`).join(' · '), age(account.readAt)].filter(Boolean).join(' · ');
-  const box = el('div', metrics.length > 1 ? 'numbers-metrics' : 'numbers-metrics single');
+  const box = el('div', 'numbers-metrics');
   box.style.setProperty('--windows', metrics.length);
   metrics.forEach((m, i) => {
-    const tone = `tone-${i % 5}`;
-    const sep = i ? ' sep' : '';
-    if (metrics.length > 1) box.append(el('span', `numbers-label ${tone}${sep}`, m.short));
-    box.append(el('span', `numbers-value ${tone}${sep}`, m.value));
+    box.append(el('span', `numbers-value tone-${i % 5}${i ? ' sep' : ''}`, m.value));
   });
   section.append(accountName(account, false), box);
 }
@@ -169,17 +166,15 @@ function textWidth(text, font) {
 }
 function measureNumbersWidth(rows) {
   const valueFont = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
-  const labelFont = '9px -apple-system, BlinkMacSystemFont, sans-serif';
   let widest = 0;
   for (const { metrics } of rows) {
-    // Each window is one column: the wider of its label and value, plus the
-    // separator's padding and border when it is not the first.
-    const text = metrics.reduce((sum, m) => sum
-      + Math.max(textWidth(m.value, valueFont), metrics.length > 1 ? textWidth(m.short, labelFont) : 0), 0)
-      + Math.max(0, metrics.length - 1) * 13;
-    widest = Math.max(widest, 16 + 8 + text);
+    // Only the values are drawn: the window's colour says which window each
+    // number belongs to, and the tooltip spells it out.
+    const text = metrics.reduce((sum, m) => sum + textWidth(m.value, valueFont), 0)
+      + Math.max(0, metrics.length - 1) * 11;
+    widest = Math.max(widest, 16 + 6 + text);
   }
-  return Math.min(340, Math.max(200, Math.ceil(widest + 24)));
+  return Math.min(340, Math.max(130, Math.ceil(widest + 20)));
 }
 function columnWidth(texts, font, extra, min, max) {
   measure.font = `${font}px -apple-system, BlinkMacSystemFont, sans-serif`;

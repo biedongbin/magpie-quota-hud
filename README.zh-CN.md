@@ -74,7 +74,7 @@ magpie plugin add github:biedongbin/magpie-quota-hud
 
 ![同一组演示读数在悬浮样式中的效果](https://github.com/biedongbin/magpie-quota-hud/raw/main/docs/floating-styles.png)
 
-> 图为前四种；「数值」样式只保留账号 logo 和百分比，窗口宽度随内容自适应；多窗口显示为 `5h|周|月` / `30%|25%|40%`，每个窗口一种颜色，列与列对齐。
+> 图为前四种；「数值」样式只保留账号 logo 和百分比，窗口宽度随内容自适应；多个限额用不同颜色区分，不再显示窗口名称。
 
 | 样式 | 展示方式 |
 | --- | --- |
