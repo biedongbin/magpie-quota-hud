@@ -98,6 +98,24 @@ function meter(account, m) {
   bar.setAttribute('aria-valuetext', m.value);
   return bar;
 }
+function formatTokens(n) {
+  n = Math.max(0, Number(n) || 0);
+  if (!n) return '0M';
+  const billion = n >= 1e9;
+  const v = n / (billion ? 1e9 : 1e6);
+  const digits = v >= 100 ? 0 : v >= 10 ? 1 : 2;
+  const text = v.toFixed(digits).replace(/\.0+$|(\.\d*?)0+$/, '$1');
+  return text + (billion ? 'B' : 'M');
+}
+function tokenValue(account) {
+  return data?.settings?.showTokens === false ? '' : formatTokens(account.todayTokens || 0);
+}
+function tokenNode(account, cls = 'tokens') {
+  if (data?.settings?.showTokens === false) return null;
+  const node = el('span', cls, formatTokens(account.todayTokens || 0));
+  node.title = '今日 Token';
+  return node;
+}
 function metric(m) {
   const cell = el('div', 'metric');
   cell.title = [m.label, `已用 ${m.value}`, m.reset].filter(Boolean).join(' · ');
@@ -113,6 +131,8 @@ function cardMetrics(section, account, metrics) {
     grid.append(cell);
   }
   section.append(accountName(account), grid);
+  const tokens = tokenNode(account);
+  if (tokens) section.append(tokens);
   if (readingStatus(account)) section.append(el('p', 'timestamp', account.error || age(account.readAt)));
 }
 function glassMetrics(section, account, metrics) {
@@ -127,6 +147,8 @@ function glassMetrics(section, account, metrics) {
     rest.append(...metrics.filter(m => m !== primary).map(metric));
     section.append(rest);
   }
+  const tokens = tokenNode(account);
+  if (tokens) section.append(tokens);
 }
 function compactMetrics(section, account, metrics) {
   const grid = el('div', 'compact-grid');
@@ -135,6 +157,8 @@ function compactMetrics(section, account, metrics) {
     cell.append(meter(account, m));
     grid.append(cell);
   }
+  const tokens = tokenNode(account);
+  if (tokens) grid.append(tokens);
   section.append(accountName(account), grid);
 }
 // A window keeps its colour across accounts: the monthly quota is orange on
@@ -157,15 +181,21 @@ function numbersMetrics(section, account, metrics) {
   metrics.forEach((m, i) => {
     box.append(el('span', `numbers-value tone-${toneFor(m.short)}${i ? ' sep' : ''}`, m.value));
   });
+  const tokens = tokenNode(account, 'numbers-tokens sep');
+  if (tokens) { box.style.setProperty('--windows', metrics.length + 1); box.append(tokens); }
   section.append(accountName(account, false), box);
 }
 function listMetrics(section, account, metrics) {
+  let last;
   for (const m of metrics) {
     const row = metric(m);
     row.prepend(accountName(account, false));
     row.insertBefore(meter(account, m), row.lastElementChild);
     section.append(row);
+    last = row;
   }
+  const tokens = tokenNode(account);
+  if (tokens && last) last.querySelector('.value')?.append(' ', tokens);
 }
 // The numbers window is only as wide as its widest row: logo, the window
 // labels or values, separators, and the panel's own padding.
@@ -176,11 +206,13 @@ function textWidth(text, font) {
 function measureNumbersWidth(rows) {
   const valueFont = '600 13px -apple-system, BlinkMacSystemFont, sans-serif';
   let widest = 0;
-  for (const { metrics } of rows) {
+  for (const { account, metrics } of rows) {
+    const rowsToken = data?.settings?.showTokens === false ? '' : formatTokens(account.todayTokens || 0);
     // Only the values are drawn: the window's colour says which window each
     // number belongs to, and the tooltip spells it out.
-    const text = metrics.reduce((sum, m) => sum + textWidth(m.value, valueFont), 0)
+    let text = metrics.reduce((sum, m) => sum + textWidth(m.value, valueFont), 0)
       + Math.max(0, metrics.length - 1) * 11;
+    if (rowsToken) text += 11 + textWidth(rowsToken, '10px -apple-system, BlinkMacSystemFont, sans-serif');
     widest = Math.max(widest, 16 + 6 + text);
   }
   return Math.min(340, Math.max(130, Math.ceil(widest + 15)));
@@ -204,6 +236,7 @@ function applyAppearance(look) {
   applyOpacity(look.opacity);
   applyContentOpacity(look.contentOpacity);
   if (data && look.style && look.style !== data.settings.style) { data.settings.style = look.style; renderOverview(); }
+  if (data && look.showTokens !== undefined && look.showTokens !== data.settings.showTokens) { data.settings.showTokens = look.showTokens; renderOverview(); }
 }
 // The settings page and the floating window are separate WebViews. The
 // service holds this request open and answers the moment an appearance is
@@ -385,6 +418,8 @@ function renderSettings() {
   if (![...$('auto').options].some(o => o.value === auto)) $('auto').add(new Option(`${auto} 秒`, auto));
   $('auto').value = auto;
   $('auto').disabled = busy;
+  $('show-tokens').checked = data.settings.showTokens !== false;
+  $('show-tokens').disabled = busy;
   renderWindowStatus();
 }
 function renderWindowStatus() {
@@ -623,6 +658,7 @@ $('export').onclick = () => exportHud('statusline');
 $('export-replace').onclick = () => exportHud('replace');
 $('export-off').onclick = () => exportHud('off');
 $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
+$('show-tokens').onchange = () => mutate('option-result', 'api/settings', { showTokens: $('show-tokens').checked }, undefined, () => $('show-tokens').checked ? '已显示今日 Token 用量。' : '已隐藏今日 Token 用量。');
 $('auto').onchange = () => mutate('option-result', 'api/settings', { autoRefreshSeconds: Number($('auto').value) }, undefined, () => Number($('auto').value) ? '已开启自动刷新。' : '已关闭自动刷新。');
 $('toggle-float').onclick = async () => {
   if (busy || running === null) return;

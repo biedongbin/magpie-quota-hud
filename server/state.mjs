@@ -16,6 +16,7 @@ const defaults = {
   style: 'card',
   opacity: 1,          // the window's own background, 0.3–1
   contentOpacity: 1,   // logo, labels, values and meters, 0.1–1
+  showTokens: true,    // today's token total after each account's quota
   selection: [],      // HUD slugs chosen for the export
   floatingOrder: [],
   floatingSelection: null, // null follows every account, [] hides all accounts
@@ -40,6 +41,7 @@ export function load(env = process.env) {
     style: panelStyles.includes(saved?.style) ? saved.style : defaults.style,
     opacity: Math.min(1, Math.max(0.3, Number(saved?.opacity) || defaults.opacity)),
     contentOpacity: Math.min(1, Math.max(0.1, Number(saved?.contentOpacity) || defaults.contentOpacity)),
+    showTokens: saved?.showTokens !== false,
     selection: Array.isArray(saved?.selection) ? saved.selection : [],
     float: { ...defaults.float, ...(saved?.float || {}) },
   };

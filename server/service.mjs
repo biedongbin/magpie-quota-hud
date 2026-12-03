@@ -9,6 +9,7 @@ import { magpieUI } from './magpie-ui.mjs';
 import * as float from './float.mjs';
 import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
+import { todayTokens } from './usage.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
 import { adoptLegacyState, hudDir, isMac, magpieLanguage, stateDir } from './paths.mjs';
@@ -94,7 +95,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
   // Open appearance streams: a settings save reaches every floating window at
   // once, so the new opacity is visible without waiting for a poll.
   const appearanceWaiters = new Set();
-  const appearance = () => { const s = loadState(env); return { opacity: s.opacity, contentOpacity: s.contentOpacity, style: s.style }; };
+  const appearance = () => { const s = loadState(env); return { opacity: s.opacity, contentOpacity: s.contentOpacity, style: s.style, showTokens: s.showTokens }; };
   function pushAppearance() {
     for (const waiter of appearanceWaiters) waiter.respond();
   }
@@ -230,10 +231,11 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       hud = { installed: false, selected: [], entries: [], mode: 'off', error: e.message };
     }
     return {
-      preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error }, accounts: q.accounts,
+      preferencesRevision: preferencesRevision(state, q.revision), accountsRevision: q.revision, application: 'magpie-quota-hud', servicePid: process.pid, version, magpie: { port: magpiePort(env), error: q.error },
+      accounts: (() => { const tokens = todayTokens(env); return q.accounts.map(a => ({ ...a, todayTokens: tokens.get(a.provider) || 0 })); })(),
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity },
+      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity, showTokens: state.showTokens },
       platform: process.platform,
     };
   }
@@ -380,6 +382,10 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         if (body.contentOpacity !== undefined) {
           if (typeof body.contentOpacity !== 'number' || body.contentOpacity < 0.1 || body.contentOpacity > 1) throw invalid('内容透明度需要在 10% 到 100% 之间。');
           patch.contentOpacity = body.contentOpacity;
+        }
+        if (body.showTokens !== undefined) {
+          if (typeof body.showTokens !== 'boolean') throw invalid('showTokens must be true or false');
+          patch.showTokens = body.showTokens;
         }
         const seconds = body.refreshSeconds;
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;

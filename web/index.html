@@ -39,6 +39,7 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           <div class="option"><label for="every">读取额度间隔</label><select id="every"><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
           <div class="option"><label for="auto">自动刷新额度</label><select id="auto"><option value="0">关闭</option><option value="300">5 分钟</option><option value="600">10 分钟</option><option value="900">15 分钟</option><option value="1800">30 分钟</option></select></div>
           <p class="note">读数比这个时间旧时，向 Magpie 请求刷新服务商额度。自动刷新最多每分钟一次。</p>
+          <label class="automatic"><input id="show-tokens" type="checkbox">显示今日 Token 用量</label>
           <p id="option-result" class="result" role="status"></p>
           <h3 id="accounts-title">显示的账号</h3>
           <label class="automatic"><input id="all" type="checkbox">自动显示全部账号</label>
