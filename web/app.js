@@ -598,8 +598,19 @@ $('style').addEventListener('keydown', e => {
   buttons[(index + step + buttons.length) % buttons.length].focus();
 });
 $('open-quota').onclick = openQuotaPanel;
+// A single click keeps its old meaning (Magpie's menu-bar panel); a double
+// click refreshes, or opens Magpie when it lands on the provider's logo.
+let clickTimer;
+function clearClickTimer() { clearTimeout(clickTimer); clickTimer = null; }
 $('cards').onclick = e => {
-  if (e.detail <= 1 && !e.target.closest('button') && !$('open-quota').hidden) openQuotaPanel();
+  if (e.detail > 1 || e.target.closest('button') || $('open-quota').hidden) return;
+  clearClickTimer();
+  clickTimer = setTimeout(() => { clickTimer = null; openQuotaPanel(); }, 250);
+};
+$('cards').ondblclick = e => {
+  clearClickTimer();
+  if (e.target.closest('.provider-logo')) openPluginSettings();
+  else load(true);
 };
 for (const kind of ['floating', 'hud']) {
   $(`${kind}-pick`).onchange = e => changePick(kind, e.target);
