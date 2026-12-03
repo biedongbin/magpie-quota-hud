@@ -79,6 +79,7 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .period, .timestamp { color: var(--muted); overflow-wrap: anywhere; }
 [data-layout="list"] .period { overflow-wrap: normal; white-space: nowrap; margin-right: 3px; }
 .period { font-size: 10px; }
+.account-name .tokens { margin-left: auto; white-space: nowrap; }
 .tokens { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 [data-layout="card"] .account > .tokens, [data-layout="glass"] .account > .tokens { justify-self: end; }
 .compact-grid .tokens { align-self: center; justify-self: end; }

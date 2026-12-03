@@ -110,9 +110,9 @@ function formatTokens(n) {
 function tokenValue(account) {
   return data?.settings?.showTokens === false ? '' : formatTokens(account.todayTokens || 0);
 }
-function tokenNode(account, cls = 'tokens') {
+function tokenNode(account, cls = 'tokens', label = '') {
   if (data?.settings?.showTokens === false) return null;
-  const node = el('span', cls, formatTokens(account.todayTokens || 0));
+  const node = el('span', cls, `${label ? label + ' ' : ''}${formatTokens(account.todayTokens || 0)}`);
   node.title = '今日 Token';
   return node;
 }
@@ -130,9 +130,10 @@ function cardMetrics(section, account, metrics) {
     cell.append(meter(account, m));
     grid.append(cell);
   }
-  section.append(accountName(account), grid);
-  const tokens = tokenNode(account);
-  if (tokens) section.append(tokens);
+  const name = accountName(account);
+  const tokens = tokenNode(account, 'tokens', '今日用量');
+  if (tokens) name.append(tokens);
+  section.append(name, grid);
   if (readingStatus(account)) section.append(el('p', 'timestamp', account.error || age(account.readAt)));
 }
 function glassMetrics(section, account, metrics) {
@@ -141,14 +142,15 @@ function glassMetrics(section, account, metrics) {
   const caption = el('div', 'glass-caption');
   caption.append(meter(account, primary), el('span', 'timestamp', account.error || age(account.readAt)));
   hero.append(metric(primary), caption);
-  section.append(accountName(account), hero);
+  const name = accountName(account);
+  const tokens = tokenNode(account, 'tokens', '今日用量');
+  if (tokens) name.append(tokens);
+  section.append(name, hero);
   if (metrics.length > 1) {
     const rest = el('div', 'glass-secondary');
     rest.append(...metrics.filter(m => m !== primary).map(metric));
     section.append(rest);
   }
-  const tokens = tokenNode(account);
-  if (tokens) section.append(tokens);
 }
 function compactMetrics(section, account, metrics) {
   const grid = el('div', 'compact-grid');

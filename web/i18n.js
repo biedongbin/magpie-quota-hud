@@ -24,6 +24,7 @@
     '已显示今日 Token 用量。': { en: 'Today’s token usage shown.', 'zh-TW': '已顯示今日 Token 用量。', ja: '今日のトークン使用量を表示します。', de: 'Heutige Token-Nutzung wird angezeigt.' },
     '已隐藏今日 Token 用量。': { en: 'Today’s token usage hidden.', 'zh-TW': '已隱藏今日 Token 用量。', ja: '今日のトークン使用量を非表示にしました。', de: 'Heutige Token-Nutzung wird ausgeblendet.' },
     '今日 Token': { en: 'Today’s tokens', 'zh-TW': '今日 Token', ja: '今日のトークン', de: 'Heutige Tokens' },
+    '今日用量': { en: 'Today', 'zh-TW': '今日用量', ja: '今日', de: 'Heute' },
     '勾选要在 Claude Code 底部显示的账号，用 ↑ ↓ 调整顺序。': {
       en: 'Tick the accounts to show in Claude Code’s status line, and use ↑ ↓ to order them.',
       'zh-TW': '勾選要在 Claude Code 底部顯示的帳號，用 ↑ ↓ 調整順序。',
