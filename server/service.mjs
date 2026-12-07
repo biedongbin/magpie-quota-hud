@@ -5,7 +5,7 @@ import { chmodSync, createReadStream, readFileSync, statSync, writeFileSync } fr
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { magpieUI } from './magpie-ui.mjs';
+import { magpieUI, openStar } from './magpie-ui.mjs';
 import * as float from './float.mjs';
 import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
@@ -359,6 +359,11 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       case '/api/host': {
         if (!registerHost(Number(body.pid))) throw invalid('无效的宿主进程。');
         return json(res, 200, { hosts: hosts.size });
+      }
+      case '/api/star': {
+        if (req.method !== 'POST') throw invalid('method not allowed', 405);
+        await openStar(env);
+        break;
       }
       case '/api/shutdown': {
         res.writeHead(202, { 'content-type':'application/json; charset=utf-8' });

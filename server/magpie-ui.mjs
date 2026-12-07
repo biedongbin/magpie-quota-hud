@@ -41,3 +41,18 @@ export function magpieUI(action, env = process.env, url = '') {
     });
   });
 }
+
+// The settings page's Star button: open the project in the default browser.
+// A fixed URL, so the endpoint cannot be used to launch anything else.
+export const REPO_URL = 'https://github.com/biedongbin/magpie-quota-hud';
+export function starCommand(platform = process.platform) {
+  if (platform === 'darwin') return { file: '/usr/bin/open', args: [REPO_URL] };
+  if (platform === 'win32') return { file: 'cmd', args: ['/c', 'start', '', REPO_URL] };
+  return { file: 'xdg-open', args: [REPO_URL] };
+}
+export function openStar(env = process.env, platform = process.platform) {
+  const { file, args } = starCommand(platform);
+  return new Promise((resolve, reject) => {
+    execFile(file, args, { env, timeout: 5000 }, error => error ? reject(new Error('未能打开 GitHub。')) : resolve());
+  });
+}

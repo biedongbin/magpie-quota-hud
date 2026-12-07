@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { commandFor } from '../server/magpie-ui.mjs';
+import { commandFor, starCommand, REPO_URL } from '../server/magpie-ui.mjs';
 
 test('native entry forwards fixed commands without changing Magpie configuration', () => {
   const root = mkdtempSync(join(tmpdir(), 'quota-ui-'));
@@ -20,4 +20,12 @@ test('native entry forwards fixed commands without changing Magpie configuration
   assert.equal(cold.file, join(root, '.local/bin/magpie'));
   assert.deepEqual(cold.args, ['gui', 'plugin-magpie-quota-hud']);
   assert.throws(() => commandFor('arbitrary', env));
+});
+
+test('the star button opens only the project repository', () => {
+  assert.equal(starCommand('darwin').file, '/usr/bin/open');
+  assert.deepEqual(starCommand('darwin').args, [REPO_URL]);
+  assert.equal(starCommand('win32').file, 'cmd');
+  assert.equal(starCommand('linux').file, 'xdg-open');
+  assert.ok(REPO_URL.startsWith('https://github.com/biedongbin/magpie-quota-hud'));
 });

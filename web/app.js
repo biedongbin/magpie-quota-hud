@@ -666,6 +666,14 @@ $('export').onclick = () => exportHud('statusline');
 $('export-replace').onclick = () => exportHud('replace');
 $('export-off').onclick = () => exportHud('off');
 $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
+$('star').onclick = async () => {
+  try {
+    await request('api/star', {});
+    result('option-result', '已在浏览器打开 GitHub，欢迎点 Star。');
+  } catch (error) {
+    result('option-result', `无法打开 GitHub：${error.message}`, true);
+  }
+};
 $('show-tokens').onchange = () => mutate('option-result', 'api/settings', { showTokens: $('show-tokens').checked }, undefined, () => $('show-tokens').checked ? '已显示今日 Token 用量。' : '已隐藏今日 Token 用量。');
 $('auto').onchange = () => mutate('option-result', 'api/settings', { autoRefreshSeconds: Number($('auto').value) }, undefined, () => Number($('auto').value) ? '已开启自动刷新。' : '已关闭自动刷新。');
 $('toggle-float').onclick = async () => {

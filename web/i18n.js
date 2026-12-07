@@ -35,6 +35,9 @@
     },
     '正在刷新数据': { en: 'Refreshing data', 'zh-TW': '正在重新整理資料', ja: 'データを更新中', de: 'Daten werden aktualisiert' },
     '刷新数据': { en: 'Refresh data', 'zh-TW': '重新整理資料', ja: 'データを更新', de: 'Daten aktualisieren' },
+    '在 GitHub 上给项目点 Star': { en: 'Star this project on GitHub', 'zh-TW': '在 GitHub 上給專案點 Star', ja: 'GitHub でプロジェクトに Star を付ける', de: 'Dieses Projekt auf GitHub mit einem Star versehen' },
+    '已在浏览器打开 GitHub，欢迎点 Star。': { en: 'GitHub is open in your browser — a star is appreciated.', 'zh-TW': '已在瀏覽器開啟 GitHub，歡迎點 Star。', ja: 'ブラウザで GitHub を開きました。Star を付けてもらえると嬉しいです。', de: 'GitHub ist im Browser geöffnet — ein Star freut uns.' },
+    '无法打开 GitHub：': { en: 'Could not open GitHub: ', 'zh-TW': '無法開啟 GitHub：', ja: 'GitHub を開けませんでした: ', de: 'GitHub konnte nicht geöffnet werden: ' },
     '在桌面查看额度；悬浮窗里右键可打开 Magpie、刷新数据或退出。': {
       en: 'See your quotas on the desktop; right-click the window to open Magpie, refresh data, or quit.',
       'zh-TW': '在桌面上查看額度；右鍵單擊視窗可開啟 Magpie、重新整理資料或退出。',
