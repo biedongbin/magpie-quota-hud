@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { commandFor, starCommand, REPO_URL } from '../server/magpie-ui.mjs';
+import { commandFor, starCommand, openStar, REPO_URL } from '../server/magpie-ui.mjs';
 
 test('native entry forwards fixed commands without changing Magpie configuration', () => {
   const root = mkdtempSync(join(tmpdir(), 'quota-ui-'));
@@ -28,4 +28,12 @@ test('the star button opens only the project repository', () => {
   assert.equal(starCommand('win32').file, 'cmd');
   assert.equal(starCommand('linux').file, 'xdg-open');
   assert.ok(REPO_URL.startsWith('https://github.com/biedongbin/magpie-quota-hud'));
+});
+
+test('the star button uses a local gh first', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'quota-star-'));
+  const gh = join(root, 'gh');
+  writeFileSync(gh, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const result = await openStar({ ...process.env, GH_PATH: gh }, 'darwin');
+  assert.deepEqual(result, { starred: true, via: 'gh' });
 });

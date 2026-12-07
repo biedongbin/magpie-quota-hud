@@ -362,8 +362,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       }
       case '/api/star': {
         if (req.method !== 'POST') throw invalid('method not allowed', 405);
-        await openStar(env);
-        break;
+        return json(res, 200, await openStar(env));
       }
       case '/api/shutdown': {
         res.writeHead(202, { 'content-type':'application/json; charset=utf-8' });

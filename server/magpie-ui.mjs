@@ -42,17 +42,40 @@ export function magpieUI(action, env = process.env, url = '') {
   });
 }
 
-// The settings page's Star button: open the project in the default browser.
-// A fixed URL, so the endpoint cannot be used to launch anything else.
+// The settings page's Star button. A local `gh` CLI stars the repository
+// directly; without one (or when it is not signed in) the project page opens
+// in the browser instead. Both paths use the fixed repository only.
 export const REPO_URL = 'https://github.com/biedongbin/magpie-quota-hud';
+export const REPO = 'biedongbin/magpie-quota-hud';
 export function starCommand(platform = process.platform) {
   if (platform === 'darwin') return { file: '/usr/bin/open', args: [REPO_URL] };
   if (platform === 'win32') return { file: 'cmd', args: ['/c', 'start', '', REPO_URL] };
   return { file: 'xdg-open', args: [REPO_URL] };
 }
-export function openStar(env = process.env, platform = process.platform) {
-  const { file, args } = starCommand(platform);
+export function ghCandidates(env = process.env) {
+  const list = [env.GH_PATH, join(home(env), '.local/bin/gh'), '/opt/homebrew/bin/gh', '/usr/local/bin/gh'];
+  return list.filter(Boolean);
+}
+function ghPath(env) {
+  for (const path of ghCandidates(env)) {
+    try { accessSync(path, constants.X_OK); return path; } catch { /* next */ }
+  }
+  return '';
+}
+function run(file, args, env, timeout) {
   return new Promise((resolve, reject) => {
-    execFile(file, args, { env, timeout: 5000 }, error => error ? reject(new Error('未能打开 GitHub。')) : resolve());
+    execFile(file, args, { env, timeout }, error => error ? reject(error) : resolve());
   });
+}
+export async function openStar(env = process.env, platform = process.platform) {
+  const gh = ghPath(env);
+  if (gh) {
+    try {
+      await run(gh, ['api', '-X', 'PUT', `/user/starred/${REPO}`], env, 10000);
+      return { starred: true, via: 'gh' };
+    } catch { /* no gh login, no network, or no permission: the page below */ }
+  }
+  const { file, args } = starCommand(platform);
+  await run(file, args, env, 5000);
+  return { starred: false, via: 'browser' };
 }

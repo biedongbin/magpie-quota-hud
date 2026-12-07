@@ -668,10 +668,10 @@ $('export-off').onclick = () => exportHud('off');
 $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSeconds: Number($('every').value) }, undefined, () => '已保存读取间隔。');
 $('star').onclick = async () => {
   try {
-    await request('api/star', {});
-    result('option-result', '已在浏览器打开 GitHub，欢迎点 Star。');
+    const answer = await request('api/star', {});
+    result('option-result', answer.starred ? '已通过 gh 点 Star，谢谢！' : '已打开 GitHub 页面，请点 Star。');
   } catch (error) {
-    result('option-result', `无法打开 GitHub：${error.message}`, true);
+    result('option-result', `Star 失败：${error.message}`, true);
   }
 };
 $('show-tokens').onchange = () => mutate('option-result', 'api/settings', { showTokens: $('show-tokens').checked }, undefined, () => $('show-tokens').checked ? '已显示今日 Token 用量。' : '已隐藏今日 Token 用量。');
