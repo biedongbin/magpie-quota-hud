@@ -2,6 +2,11 @@
 
 User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
 
+## 0.10.8
+
+- The settings header’s Star button stars the repository with a local `gh` CLI first, and only opens GitHub in the browser when `gh` is missing or not signed in.
+- The Star button is hollow (☆) until the star succeeds, and its result appears beside the button instead of lower in the form.
+
 ## 0.10.7
 
 - Follow the Mac’s preferred language when Magpie is set to `system` (reads `AppleLanguages`, not `$LANG`), so a Chinese Mac no longer gets an English window.
