@@ -20,7 +20,8 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
     <main id="settings-view" aria-label="额度悬浮窗设置" hidden>
       <div class="settings-head">
         <h1>额度悬浮窗设置</h1>
-        <button id="star" class="secondary star" type="button" title="在 GitHub 上给项目点 Star">★ Star</button>
+        <span id="star-result" class="star-result" role="status"></span>
+        <button id="star" class="secondary star" type="button" title="在 GitHub 上给项目点 Star">☆ Star</button>
       </div>
       <fieldset id="settings-controls" disabled>
         <section class="group" aria-labelledby="floating-title">

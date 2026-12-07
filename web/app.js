@@ -669,9 +669,10 @@ $('every').onchange = () => mutate('option-result', 'api/settings', { refreshSec
 $('star').onclick = async () => {
   try {
     const answer = await request('api/star', {});
-    result('option-result', answer.starred ? '已通过 gh 点 Star，谢谢！' : '已打开 GitHub 页面，请点 Star。');
+    result('star-result', answer.starred ? '已通过 gh 点 Star，谢谢！' : '已打开 GitHub 页面，请点 Star。');
+    if (answer.starred) $('star').textContent = '★ Star';
   } catch (error) {
-    result('option-result', `Star 失败：${error.message}`, true);
+    result('star-result', `Star 失败：${error.message}`, true);
   }
 };
 $('show-tokens').onchange = () => mutate('option-result', 'api/settings', { showTokens: $('show-tokens').checked }, undefined, () => $('show-tokens').checked ? '已显示今日 Token 用量。' : '已隐藏今日 Token 用量。');

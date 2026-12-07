@@ -139,6 +139,8 @@ body.native .panel { width: 100%; box-shadow: none; background: color-mix(in srg
 .settings-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .settings-head h1 { margin-bottom: 0; }
 .star { font-size: 12px; white-space: nowrap; }
+.star-result { margin-left: auto; color: var(--muted); font-size: 11px; }
+.star-result.bad { color: var(--bad); }
 #settings-view h1 { font-size: 20px; font-weight: 650; margin-bottom: 14px; }
 #settings-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 12px; align-items: start; border: 0; padding: 0; margin: 0; min-width: 0; }
 .mode, .actions, .option, .section-head, .automatic { display: flex; align-items: center; }
