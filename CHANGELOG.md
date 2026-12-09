@@ -6,6 +6,7 @@ User-facing changes, newest first. The plugin follows Magpie’s own release cad
 
 - The settings header’s Star button stars the repository with a local `gh` CLI first, and only opens GitHub in the browser when `gh` is missing or not signed in.
 - The Star button is hollow (☆) until the star succeeds, and its result appears beside the button instead of lower in the form.
+- Replace mode removes whole lines of another HUD's quota display (`5*`, `本(7d17h)*`, `codex 需登录`), not only the spans it can measure, so no second set of quotas remains.
 
 ## 0.10.7
 

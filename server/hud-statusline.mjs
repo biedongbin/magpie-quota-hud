@@ -229,18 +229,23 @@ function stripQuotaLine(line) {
   return { text: kept.filter(Boolean).join(' | '), removed };
 }
 
+// Another HUD may print a quota window it could not measure ("5*", "本(7d17h)*")
+// or a login hint. Those lines are quota displays too, so Replace removes
+// them as a whole instead of leaving a second set of numbers behind.
+const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s*\u9700\u767b\u5f55)/i;
+
 function replaceQuotaRegion(original, rows) {
-  const out = [];
-  let inserted = false;
+  const kept = [];
   for (const line of original.split('\n')) {
-    const { text, removed } = stripQuotaLine(line);
-    if (!removed) { out.push(line); continue; }
-    if (text) out.push(text);
-    if (!inserted) { out.push(...rows); inserted = true; }
+    // A whole line of quota display goes away, whether the other HUD could
+    // measure it ("5*", "本(7d17h)*") or not.
+    if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) continue;
+    if (stripQuotaLine(line).removed) continue;
+    kept.push(line);
   }
-  // No recognizable window: keep everything and append, never delete.
-  if (!inserted) out.push(...rows);
-  return out.join('\n');
+  // Keep what is not quota (model, directory, context, cost) and put this
+  // plugin's rows after it; never delete a line that has no quota at all.
+  return [...kept.filter(line => line.trim()), ...rows].join('\n');
 }
 
 const [line, fresh, input] = await Promise.all([previous(), kept(), inputPromise]);
