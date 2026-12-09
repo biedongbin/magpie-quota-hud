@@ -5,6 +5,7 @@ User-facing changes, newest first. The plugin follows Magpie’s own release cad
 ## 0.10.9
 
 - Re-applying Replace no longer reports “HUD 名称或文件已被占用” after the wrapper was updated by a new release: while Claude still runs our wrapper, it may be rewritten.
+- Replace keeps the model / directory / `ctx` header even when the previous status command timed out or printed only quota lines.
 
 ## 0.10.8
 

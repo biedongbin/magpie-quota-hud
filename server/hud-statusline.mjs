@@ -236,9 +236,11 @@ const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s
 
 function replaceQuotaRegion(original, rows) {
   const kept = [];
+  let found = false;
   for (const line of original.split('\n')) {
     const { text, removed } = stripQuotaLine(line);
     if (removed) {
+      found = true;
       // When quota spans were most of the line it was a quota display, not a
       // header: drop the whole line instead of leaving an orphan account name.
       const ratio = (line.length - text.length) / Math.max(1, line.length);
@@ -248,12 +250,12 @@ function replaceQuotaRegion(original, rows) {
       continue;
     }
     // An unmeasured quota line ("5*", "本(7d17h)*", "codex 需登录") goes too.
-    if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) continue;
+    if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) { found = true; continue; }
     kept.push(line);
   }
   // Put this plugin's rows after whatever survives; never delete a line that
   // has no quota marker at all.
-  return [...kept.filter(line => line.trim()), ...rows].join('\n');
+  return { text: [...kept.filter(line => line.trim()), ...rows].join('\n'), found };
 }
 
 const [line, fresh, input] = await Promise.all([previous(), kept(), inputPromise]);
@@ -262,7 +264,13 @@ const cached = fresh ? null : cachedReadings();
 const source = { rows: fresh || cached, offline: !fresh && Boolean(cached) };
 const now = Date.now();
 const rows = accounts.filter(Boolean).map(account => accountText(account, source, now)).filter(Boolean);
-if (state.mode === 'replace' && line) process.stdout.write(replaceQuotaRegion(line, rows) + '\n');
+if (state.mode === 'replace' && line) {
+  const { text: replaced, found } = replaceQuotaRegion(line, rows);
+  // A previous command that timed out or printed only quotas leaves no
+  // session header; keep the model, directory and context visible.
+  const header = !found || /ctx|context/i.test(replaced) ? '' : sessionHeader(input);
+  process.stdout.write([header, replaced].filter(Boolean).join('\n') + '\n');
+}
 else if (standalone) process.stdout.write([sessionHeader(input), ...rows].join('\n') + '\n');
 else {
   const parts = [line, ...rows].filter(Boolean);
