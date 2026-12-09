@@ -237,14 +237,20 @@ const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s
 function replaceQuotaRegion(original, rows) {
   const kept = [];
   for (const line of original.split('\n')) {
+    const { text, removed } = stripQuotaLine(line);
+    if (removed) {
+      // The rest of the line may be the model, directory, context or cost:
+      // keep it when it says anything beyond the account's own label.
+      if (/ctx|context|model|\||\$|\d|%/i.test(text)) kept.push(text);
+      continue;
+    }
     // A whole line of quota display goes away, whether the other HUD could
     // measure it ("5*", "本(7d17h)*") or not.
     if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) continue;
-    if (stripQuotaLine(line).removed) continue;
     kept.push(line);
   }
-  // Keep what is not quota (model, directory, context, cost) and put this
-  // plugin's rows after it; never delete a line that has no quota at all.
+  // Put this plugin's rows after whatever survives; never delete a line that
+  // has no quota marker at all.
   return [...kept.filter(line => line.trim()), ...rows].join('\n');
 }
 
