@@ -14,6 +14,24 @@
 
   const map = L[lang] || L.en || {};
   const EXTRA = {
+    '追加额度': { en: 'Quota appended', 'zh-TW': '已追加額度', ja: 'クォータ追加', de: 'Kontingent angehängt' },
+    '独立状态栏': { en: 'Standalone status line', 'zh-TW': '獨立狀態列', ja: '単独ステータスバー', de: 'Eigene Statusleiste' },
+    '替换额度': { en: 'Quota replaced', 'zh-TW': '已替換額度', ja: 'クォータ置換', de: 'Kontingent ersetzt' },
+    '账号 HUD': { en: 'Account HUD', 'zh-TW': '帳號 HUD', ja: 'アカウント HUD', de: 'Konto-HUD' },
+    '未应用': { en: 'Not applied', 'zh-TW': '尚未套用', ja: '未適用', de: 'Nicht angewendet' },
+    '复制失败，请手动选择。': { en: 'Copy failed; select the text manually.', 'zh-TW': '複製失敗，請手動選取。', ja: 'コピーに失敗しました。手動で選択してください。', de: 'Kopieren fehlgeschlagen; bitte manuell markieren.' },
+    '已复制诊断信息。': { en: 'Diagnostics copied.', 'zh-TW': '已複製診斷資訊。', ja: '診断情報をコピーしました。', de: 'Diagnose kopiert.' },
+    '复制诊断信息': { en: 'Copy diagnostics', 'zh-TW': '複製診斷資訊', ja: '診断情報をコピー', de: 'Diagnose kopieren' },
+    '状态栏模式': { en: 'Status line mode', 'zh-TW': '狀態列模式', ja: 'ステータスバーのモード', de: 'Statusleistenmodus' },
+    '界面语言': { en: 'Language', 'zh-TW': '介面語言', ja: '表示言語', de: 'Sprache' },
+    '系统': { en: 'System', 'zh-TW': '系統', ja: 'システム', de: 'System' },
+    '运行环境': { en: 'Runtime', 'zh-TW': '執行環境', ja: 'ランタイム', de: 'Laufzeit' },
+    '状态目录': { en: 'State directory', 'zh-TW': '狀態目錄', ja: '状態ディレクトリ', de: 'Statusverzeichnis' },
+    '安装位置': { en: 'Install location', 'zh-TW': '安裝位置', ja: 'インストール先', de: 'Installationsort' },
+    'Magpie 网关': { en: 'Magpie gateway', 'zh-TW': 'Magpie 閘道', ja: 'Magpie ゲートウェイ', de: 'Magpie-Gateway' },
+    '服务': { en: 'Service', 'zh-TW': '服務', ja: 'サービス', de: 'Dienst' },
+    '插件版本': { en: 'Plugin version', 'zh-TW': '外掛版本', ja: 'プラグインのバージョン', de: 'Plugin-Version' },
+    '关于本机': { en: 'About this machine', 'zh-TW': '關於本機', ja: 'この環境について', de: 'Über diese Installation' },
     'Claude Code 状态栏': { en: 'Claude Code status line', 'zh-TW': 'Claude Code 狀態列', ja: 'Claude Code ステータスバー', de: 'Claude-Code-Statusleiste' },
     '显示今日 Token 用量': {
       en: 'Show today’s token usage',

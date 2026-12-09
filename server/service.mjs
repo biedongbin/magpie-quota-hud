@@ -12,7 +12,8 @@ import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { todayTokens } from './usage.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
 import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
-import { adoptLegacyState, hudDir, isMac, magpieLanguage, stateDir } from './paths.mjs';
+import { adoptLegacyState, claudeDir, hudDir, isMac, magpieLanguage, pluginRoot, stateDir } from './paths.mjs';
+import { release as osRelease } from 'node:os';
 import { pluginState } from './lifecycle.mjs';
 
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -237,6 +238,21 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
       float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity, showTokens: state.showTokens },
       platform: process.platform,
+      about: {
+        version,
+        servicePid: process.pid,
+        servicePort: service.port,
+        magpiePort: magpiePort(env),
+        pluginRoot: pluginRoot(),
+        stateDir: stateDir(env),
+        claudeDir: claudeDir(env),
+        hudDir: hudDir(env),
+        runtime: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.version}`,
+        platform: process.platform,
+        arch: process.arch,
+        os: osRelease(),
+        lang: magpieLanguage(env),
+      },
     };
   }
   async function handle(req, res) {

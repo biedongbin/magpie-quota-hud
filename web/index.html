@@ -62,6 +62,21 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           <div class="actions"><button class="primary" id="export">追加到现有状态栏</button><button class="secondary" id="export-replace">替换原额度部分</button><button class="secondary" id="export-off">恢复原状态栏</button></div>
           <p id="hud-result" class="result" role="status"></p>
         </section>
+        <section class="group" id="about" aria-labelledby="about-title">
+          <div class="section-head"><h2 id="about-title">关于本机</h2><span id="about-version" class="hint"></span></div>
+          <dl class="about">
+            <dt>插件版本</dt><dd id="about-plugin">—</dd>
+            <dt>服务</dt><dd id="about-service">—</dd>
+            <dt>Magpie 网关</dt><dd id="about-gateway">—</dd>
+            <dt>安装位置</dt><dd id="about-root">—</dd>
+            <dt>状态目录</dt><dd id="about-state">—</dd>
+            <dt>运行环境</dt><dd id="about-runtime">—</dd>
+            <dt>系统</dt><dd id="about-system">—</dd>
+            <dt>界面语言</dt><dd id="about-language">—</dd>
+            <dt>状态栏模式</dt><dd id="about-hud">—</dd>
+          </dl>
+          <div class="actions"><button type="button" class="secondary" id="copy-diagnostics">复制诊断信息</button><span id="about-result" class="result" role="status"></span></div>
+        </section>
       </fieldset>
     </main>
     <div id="announce" class="sr-only" role="status"></div>

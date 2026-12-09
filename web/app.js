@@ -429,6 +429,39 @@ function renderSettings() {
   $('show-tokens').checked = data.settings.showTokens !== false;
   $('show-tokens').disabled = busy;
   renderWindowStatus();
+  renderAbout();
+}
+function renderAbout() {
+  const a = data?.about;
+  if (!a) return;
+  const set = (id, text) => { const node = $(id); if (node) node.textContent = text; };
+  set('about-version', `v${a.version}`);
+  set('about-plugin', a.version);
+  set('about-service', `${a.servicePort} · pid ${a.servicePid}`);
+  set('about-gateway', a.magpiePort ? `127.0.0.1:${a.magpiePort}` : '—');
+  set('about-root', a.pluginRoot);
+  set('about-state', a.stateDir);
+  set('about-runtime', a.runtime);
+  set('about-system', `${a.platform} ${a.arch} · ${a.os}`);
+  set('about-language', a.lang);
+  const mode = data?.hud?.mode || 'off';
+  const labels = { off: '未应用', hud: '账号 HUD', replace: '替换额度', statusline: '独立状态栏', append: '追加额度' };
+  set('about-hud', labels[mode] || mode);
+}
+function diagnostics() {
+  const a = data?.about || {};
+  return [
+    `Quota HUD ${a.version || ''}`,
+    `service: ${a.servicePort || ''} pid ${a.servicePid || ''}`,
+    `magpie: 127.0.0.1:${a.magpiePort || ''}`,
+    `plugin: ${a.pluginRoot || ''}`,
+    `state: ${a.stateDir || ''}`,
+    `claude: ${a.claudeDir || ''}`,
+    `runtime: ${a.runtime || ''}`,
+    `system: ${a.platform || ''} ${a.arch || ''} ${a.os || ''}`,
+    `language: ${a.lang || ''}`,
+    `hud: ${data?.hud?.mode || 'off'}`,
+  ].join('\n');
 }
 function renderWindowStatus() {
   $('window-actions').hidden = data?.mac === false;
@@ -673,6 +706,21 @@ $('star').onclick = async () => {
     if (answer.starred) $('star').textContent = '★ Star';
   } catch (error) {
     result('star-result', `Star 失败：${error.message}`, true);
+  }
+};
+$('copy-diagnostics').onclick = async () => {
+  const text = diagnostics();
+  try {
+    await navigator.clipboard.writeText(text);
+    result('about-result', '已复制诊断信息。');
+  } catch {
+    const area = el('textarea');
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    result('about-result', ok ? '已复制诊断信息。' : '复制失败，请手动选择。', !ok);
   }
 };
 $('show-tokens').onchange = () => mutate('option-result', 'api/settings', { showTokens: $('show-tokens').checked }, undefined, () => $('show-tokens').checked ? '已显示今日 Token 用量。' : '已隐藏今日 Token 用量。');
