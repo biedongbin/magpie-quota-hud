@@ -51,6 +51,7 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           <div class="actions"><button class="primary" id="save-floating">保存显示选择</button><span class="hint" id="floating-count"></span></div>
           <p id="floating-result" class="result" role="status"></p>
         </section>
+        <div class="settings-right">
         <section class="group" aria-labelledby="hud-title">
           <div class="section-head"><h2 id="hud-title">Claude Code 状态栏</h2><span id="hud-state" class="hint"></span></div>
           <h3 id="export-accounts">显示的账号</h3>
@@ -77,6 +78,7 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           </dl>
           <div class="actions"><button type="button" class="secondary" id="copy-diagnostics">复制诊断信息</button><span id="about-result" class="result" role="status"></span></div>
         </section>
+        </div>
       </fieldset>
     </main>
     <div id="announce" class="sr-only" role="status"></div>
