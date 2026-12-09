@@ -2,6 +2,10 @@
 
 User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
 
+## 0.10.9
+
+- Re-applying Replace no longer reports “HUD 名称或文件已被占用” after the wrapper was updated by a new release: while Claude still runs our wrapper, it may be rewritten.
+
 ## 0.10.8
 
 - The settings header’s Star button stars the repository with a local `gh` CLI first, and only opens GitHub in the browser when `gh` is missing or not signed in.

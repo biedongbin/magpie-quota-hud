@@ -476,7 +476,12 @@ function changeHud({ accounts, mode, env, now, dirs }) {
     const previous = tx.inspect(path);
     if (previous) {
       const digest = record.files?.[relative];
-      if (!(digest ? hash(previous.bytes) === digest : legacy && legacyAsset(basename(path), previous, slug))) throw collision(path);
+      // The wrapper is ours while Claude still runs it: an update may rewrite
+      // it even when this release's template differs from the recorded bytes.
+      const ours = wasWrapped && relative === wrapperName
+        && previous.bytes.subarray(0, 32).toString().startsWith('#!/usr/bin/env node')
+        && previous.bytes.includes('.magpie-quotas.mjs');
+      if (!ours && !(digest ? hash(previous.bytes) === digest : legacy && legacyAsset(basename(path), previous, slug))) throw collision(path);
     }
     tx.set(path, bytes, modeBits);
     if (bytes !== null) files[relative] = hash(bytes);
