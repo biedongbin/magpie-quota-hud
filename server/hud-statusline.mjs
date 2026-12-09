@@ -242,7 +242,7 @@ const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
 // model fields match none of these and stay untouched.
 const QUOTA_FIELD = new RegExp(
   '(?:' +
-    '(?:^|\\s)(?:5\\s*h|7\\s*d|5\\s*\\u5c0f\\u65f6|\\u5c0f\\u65f6|\\u672c\\s*[\\u5468\\u6708\\u65e5]|\\u5468|\\u6708|\\u65e5|week|month|day|daily)\\s*[:\\uff1a]?\\s*(?:\\[[^\\]]*\\]\\s*)?(?:<?\\d+(?:[.,]\\d+)?\\s*[%\\uff05])' +
+    '(?:^|\\s)(?:5\\s*h|7\\s*d|5\\s*\\u5c0f\\u65f6|\\d+\\s*\\u5c0f\\u65f6|\\u5c0f\\u65f6|\\u672c\\s*[\\u5468\\u6708\\u65e5]|\\u5468|\\u6708|\\u65e5|week|month|day|daily)\\s*[:\\uff1a]?\\s*(?:\\[[^\\]]*\\]\\s*)?(?:<?\\d+(?:[.,]\\d+)?\\s*[%\\uff05])' +
     '|(?:^|\\s)(?:5|7)\\s*\\*' +
     '|\\u672c\\s*\\([^)]*\\)\\s*\\*' +
   ')', 'i');
