@@ -232,20 +232,22 @@ function stripQuotaLine(line) {
 // Another HUD may print a quota window it could not measure ("5*", "本(7d17h)*")
 // or a login hint. Those lines are quota displays too, so Replace removes
 // them as a whole instead of leaving a second set of numbers behind.
-const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s*\u9700\u767b\u5f55)/i;
+const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s*\u9700\u767b\u5f55|\d+\s*\u5c0f\u65f6\s*[:\uff1a]|\u672c\s*[\u5468\u6708\u65e5]|(?:\u6708|\u5468|\u65e5)\s*[:\uff1a]|\d+\s*%)/i;
 
 function replaceQuotaRegion(original, rows) {
   const kept = [];
   for (const line of original.split('\n')) {
     const { text, removed } = stripQuotaLine(line);
     if (removed) {
-      // The rest of the line may be the model, directory, context or cost:
-      // keep it when it says anything beyond the account's own label.
-      if (/ctx|context|model|\||\$|\d|%/i.test(text)) kept.push(text);
+      // When quota spans were most of the line it was a quota display, not a
+      // header: drop the whole line instead of leaving an orphan account name.
+      const ratio = (line.length - text.length) / Math.max(1, line.length);
+      if (ratio >= 0.55) continue;
+      // Otherwise keep what was around it: model, directory, context, cost.
+      if (text.trim()) kept.push(text);
       continue;
     }
-    // A whole line of quota display goes away, whether the other HUD could
-    // measure it ("5*", "本(7d17h)*") or not.
+    // An unmeasured quota line ("5*", "本(7d17h)*", "codex 需登录") goes too.
     if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) continue;
     kept.push(line);
   }
