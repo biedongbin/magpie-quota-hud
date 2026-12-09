@@ -196,7 +196,7 @@ function accountText(account, source, now) {
 // keep every other character, so model, directory, context and cost survive.
 const ANSI = String.raw`(?:\x1b\[[0-9;]*m)*`;
 const WINDOW = new RegExp(
-  `${ANSI}(?:\\d+\\s*[hd]|weekly|monthly|month|week|daily|\\u5c0f\\u65f6|\\u5468|\\u6708|\\u65e5)` +
+  `${ANSI}(?:\\d+\\s*[hd]|weekly|monthly|month|week|daily|\\u5c0f\\u65f6|\\u672c\\s*[\\u5468\\u6708\\u65e5]|\\u5468|\\u6708|\\u65e5)` +
   `${ANSI}(?:\\s*[:\\uff1a])?${ANSI}\\s*(?:\\[[^\\]]*\\]${ANSI}\\s*)?` +
   `(?:<?\\d+(?:[.,]\\d+)?\\s*%)(?:\\s*\\([^)]*\\))?${ANSI}`, 'gi');
 const SEPARATOR = new RegExp(`${ANSI}\\s*[|\\u00b7\\u2022\\u2502]\\s*${ANSI}`, 'g');
@@ -242,7 +242,7 @@ const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
 // model fields match none of these and stay untouched.
 const QUOTA_FIELD = new RegExp(
   '(?:' +
-    '(?:^|\\s)(?:5\\s*h|7\\s*d|5\\s*\\u5c0f\\u65f6|\\u5c0f\\u65f6|\\u5468|\\u6708|\\u65e5|week|month|day|daily)\\s*[:\\uff1a]?\\s*(?:\\[[^\\]]*\\]\\s*)?(?:<?\\d+(?:[.,]\\d+)?\\s*[%\\uff05])' +
+    '(?:^|\\s)(?:5\\s*h|7\\s*d|5\\s*\\u5c0f\\u65f6|\\u5c0f\\u65f6|\\u672c\\s*[\\u5468\\u6708\\u65e5]|\\u5468|\\u6708|\\u65e5|week|month|day|daily)\\s*[:\\uff1a]?\\s*(?:\\[[^\\]]*\\]\\s*)?(?:<?\\d+(?:[.,]\\d+)?\\s*[%\\uff05])' +
     '|(?:^|\\s)(?:5|7)\\s*\\*' +
     '|\\u672c\\s*\\([^)]*\\)\\s*\\*' +
   ')', 'i');
@@ -251,6 +251,7 @@ function isQuotaSegment(segment) {
   const text = plain(segment).replace(/\s+/g, ' ').trim();
   if (!text) return true;
   if (/ctx|context|cost|tools?|agent|session|model/i.test(text)) return false;
+  if (/需登录|来源账号已变化|重新写入 HUD/i.test(text)) return true;
   return QUOTA_FIELD.test(text);
 }
 

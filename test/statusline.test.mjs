@@ -299,6 +299,7 @@ test('replacing quota keeps model, directory, context and cost whatever the sepa
     dots: 'Sonnet · my-project · ctx 45% · 5h 82% · Cost $3.00',
     ansi: 'Sonnet\x1b[2m|\x1b[0mmy-project\x1b[2m|\x1b[0m5h 82%',
     counts: 'Sonnet | my-project | retries 3/10',
+    chinese: 'Sonnet | my-project | 本周:[██]4%(16h) | 本月:[██]92% | Cost $3.00',
   };
   for (const [name, text] of Object.entries(cases)) {
     writeFileSync(separator, `process.stdout.write(${JSON.stringify(text)});`);
@@ -312,6 +313,7 @@ test('replacing quota keeps model, directory, context and cost whatever the sepa
       if (name !== 'counts') assert.match(plain, /Cost|my-project/, `${name}: rest kept`);
       if (name === 'dots') assert.match(plain, /ctx 45%/, 'context is not a quota window');
       if (name === 'counts') assert.match(plain, /retries 3\/10/, 'an unrelated count is not a quota window');
+      if (name === 'chinese') { assert.doesNotMatch(plain, /4%|92%/); assert.match(plain, /Cost \$3\.00/); }
       assert.match(plain, /ZCode/, `${name}: quota replaced`);
       if (name !== 'counts') assert.doesNotMatch(plain, /82%/, `${name}: old quota segment gone`);
     } finally { removeHud({ env }); }
