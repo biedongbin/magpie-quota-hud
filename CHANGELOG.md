@@ -6,6 +6,7 @@ User-facing changes, newest first. The plugin follows Magpie’s own release cad
 
 - Re-applying Replace no longer reports “HUD 名称或文件已被占用” after the wrapper was updated by a new release: while Claude still runs our wrapper, it may be rewritten.
 - Replace keeps the model / directory / `ctx` header even when the previous status command timed out or printed only quota lines.
+- Replace recognises quota fields generically (5h/7d, 小时/周/月/日, week/month/day, bars and percentages, unmeasured 5*/本(…)* windows) instead of matching one HUD product; unknown text is left untouched and our rows are appended beside it.
 
 ## 0.10.8
 

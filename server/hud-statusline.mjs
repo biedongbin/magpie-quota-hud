@@ -234,28 +234,43 @@ function stripQuotaLine(line) {
 // them as a whole instead of leaving a second set of numbers behind.
 const QUOTA_LINE = /(?:\b(?:5|7)\s*\*|\u672c\s*(?:\*|\()|\d+\s*[hd]\s*\*|codex\s*\u9700\u767b\u5f55|\d+\s*\u5c0f\u65f6\s*[:\uff1a]|\u672c\s*[\u5468\u6708\u65e5]|(?:\u6708|\u5468|\u65e5)\s*[:\uff1a]|\d+\s*%)/i;
 
+const plain = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
+
+// A quota field, independent of who printed the HUD: a window (5h, 小时,
+// 周, 月, week, month…) with a percentage or a bar, an unmeasured 5*/7*
+// window, or a countdown written as 本(7d17h)*. Context, cost, tools and
+// model fields match none of these and stay untouched.
+const QUOTA_FIELD = new RegExp(
+  '(?:' +
+    '(?:^|\\s)(?:5\\s*h|7\\s*d|5\\s*\\u5c0f\\u65f6|\\u5c0f\\u65f6|\\u5468|\\u6708|\\u65e5|week|month|day|daily)\\s*[:\\uff1a]?\\s*(?:\\[[^\\]]*\\]\\s*)?(?:<?\\d+(?:[.,]\\d+)?\\s*[%\\uff05])' +
+    '|(?:^|\\s)(?:5|7)\\s*\\*' +
+    '|\\u672c\\s*\\([^)]*\\)\\s*\\*' +
+  ')', 'i');
+
+function isQuotaSegment(segment) {
+  const text = plain(segment).replace(/\s+/g, ' ').trim();
+  if (!text) return true;
+  if (/ctx|context|cost|tools?|agent|session|model/i.test(text)) return false;
+  return QUOTA_FIELD.test(text);
+}
+
+// Replace only the quota fields of the HUD Claude is already running; model,
+// directory, context, cost and tools survive. With no recognizable quota
+// field, put our rows beside the untouched HUD instead of deleting it.
 function replaceQuotaRegion(original, rows) {
   const kept = [];
   let found = false;
   for (const line of original.split('\n')) {
-    const { text, removed } = stripQuotaLine(line);
-    if (removed) {
-      found = true;
-      // When quota spans were most of the line it was a quota display, not a
-      // header: drop the whole line instead of leaving an orphan account name.
-      const ratio = (line.length - text.length) / Math.max(1, line.length);
-      if (ratio >= 0.55) continue;
-      // Otherwise keep what was around it: model, directory, context, cost.
-      if (text.trim()) kept.push(text);
-      continue;
+    const parts = [];
+    for (const segment of line.split(SEPARATOR)) {
+      if (isQuotaSegment(segment)) { found = true; continue; }
+      const text = tidy(segment);
+      if (text) parts.push(text);
     }
-    // An unmeasured quota line ("5*", "本(7d17h)*", "codex 需登录") goes too.
-    if (!/\bctx\b|context/i.test(line) && QUOTA_LINE.test(line)) { found = true; continue; }
-    kept.push(line);
+    if (parts.length) kept.push(parts.join(' | '));
   }
-  // Put this plugin's rows after whatever survives; never delete a line that
-  // has no quota marker at all.
-  return { text: [...kept.filter(line => line.trim()), ...rows].join('\n'), found };
+  if (!found) return { text: [original.trimEnd(), ...rows].join('\n'), found: false };
+  return { text: [...kept, ...rows].join('\n'), found: true };
 }
 
 const [line, fresh, input] = await Promise.all([previous(), kept(), inputPromise]);

@@ -199,7 +199,7 @@ test('replace preserves the original HUD session/tools/costs and substitutes onl
     assert.match(plain, /Tools read 2/); assert.match(plain,/Agents idle/); assert.match(plain,/Cost Month \$3.00/);
     assert.match(plain, /ZCode.*5h \[█+░+\] 62% \(3h/);
     assert.match(plain, /周 \[█+░*\] 91%/);
-    assert.match(plain, /Old account/, 'a label beside the quota is not quota itself');
+    assert.doesNotMatch(plain, /Old account/, 'the replaced quota field takes its account label with it');
     assert.doesNotMatch(plain, /10%|Must not replace original header/);
     assert.ok(plain.split('\n').length>=4);
   } finally { data=[quota]; removeHud({env}); }
