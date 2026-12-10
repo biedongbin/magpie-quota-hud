@@ -6,6 +6,7 @@ User-facing changes, newest first. The plugin follows Magpie’s own release cad
 
 - Re-applying Replace no longer reports “HUD 名称或文件已被占用” after the wrapper was updated by a new release: while Claude still runs our wrapper, it may be rewritten.
 - Replace keeps the model / directory / `ctx` header even when the previous status command timed out or printed only quota lines.
+- The plugin’s landing page no longer waits forever for Magpie’s bridge: after a short timeout it opens the settings page on the default port, and offers a manual link if the redirect is blocked.
 - An “About this machine” card in settings shows the plugin version, service port and pid, Magpie gateway, install and state paths, runtime, system, language and status-line mode, with a copy-diagnostics button.
 - Replace recognises 本周/本月 fields and HUD warnings (“来源账号已变化”, “重新写入 HUD”), which otherwise survived next to the replaced quotas.
 - Replace recognises quota fields generically (5h/7d, 小时/周/月/日, week/month/day, bars and percentages, unmeasured 5*/本(…)* windows) instead of matching one HUD product; unknown text is left untouched and our rows are appended beside it.
