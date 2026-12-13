@@ -7,11 +7,12 @@
   const timeout = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));
   let port = 3483;
   let service = '';
+  const bridge = typeof magpie === 'undefined' ? null : magpie;
   try {
-    const ready = await Promise.race([window.magpie?.ready, timeout(1500)]);
-    service = window.magpie?.service || ready?.service || '';
+    const ready = await Promise.race([bridge?.ready, timeout(1500)]);
+    service = bridge?.service || ready?.service || '';
     try {
-      const options = await Promise.race([window.magpie.options.get(), timeout(1000)]);
+      const options = await Promise.race([bridge?.options?.get?.() ?? timeout(1000), timeout(1000)]);
       port = Number(options?.port) || port;
     } catch { /* first run or a slow host */ }
   } catch { /* the bridge is not there; the default port still works */ }
