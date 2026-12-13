@@ -48,6 +48,10 @@
 | Claude Code 状态栏 | 追加额度、只替换可识别的额度片段并保留 HUD 其余内容、创建新状态栏，或恢复原配置；网关不可达时回退到最近一次成功读取。 |
 | 跟随 Magpie 语言 | 悬浮窗、设置页、启动器和原生右键菜单都跟随 Magpie 的语言设置：English、简体中文、繁體中文、日本語、Deutsch。 |
 
+### 给 OpenCode 用户
+
+这是一个 **Magpie 页面插件**，不是 OpenCode 插件。npm 元数据里带了 OpenCode 关键字，只是方便在 npm 搜索额度工具时找到它；实际运行在 Magpie 里：从 Magpie 的插件页安装，然后在侧边栏打开 **额度悬浮窗**。Claude Code 状态栏是可选的。
+
 ## 环境要求
 
 - 本机运行 [Magpie](https://usemagpie.ai)，且至少有一个会报告额度或余额的账号。

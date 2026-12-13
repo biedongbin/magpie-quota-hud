@@ -2,6 +2,10 @@
 
 User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
 
+## 0.10.10
+
+- npm metadata now lists OpenCode keywords and mentions OpenCode in the description, so the package can also appear in Magpie’s “On npm” search results. The community `registry.json` entry is unchanged, and the plugin is still a Magpie page plugin.
+
 ## 0.10.9
 
 - Re-applying Replace no longer reports “HUD 名称或文件已被占用” after the wrapper was updated by a new release: while Claude still runs our wrapper, it may be rewritten.
