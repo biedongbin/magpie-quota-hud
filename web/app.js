@@ -428,6 +428,13 @@ function renderSettings() {
   $('auto').disabled = busy;
   $('show-tokens').checked = data.settings.showTokens !== false;
   $('show-tokens').disabled = busy;
+  const pet = data.settings.pet || { enabled: true, character: 'fish' };
+  $('pet-on').checked = pet.enabled !== false;
+  $('pet-on').disabled = busy;
+  for (const button of document.querySelectorAll('#pet-characters [data-pet]')) {
+    button.setAttribute('aria-checked', String(button.dataset.pet === pet.character));
+    button.disabled = busy;
+  }
   renderWindowStatus();
   renderAbout();
 }
@@ -708,6 +715,10 @@ $('star').onclick = async () => {
     result('star-result', `Star 失败：${error.message}`, true);
   }
 };
+$('pet-on').onchange = () => mutate('option-result', 'api/settings', { pet: { enabled: $('pet-on').checked } }, undefined, () => $('pet-on').checked ? '桌宠已打开。' : '桌宠已隐藏。');
+for (const button of document.querySelectorAll('#pet-characters [data-pet]')) {
+  button.onclick = () => mutate('option-result', 'api/settings', { pet: { character: button.dataset.pet } }, undefined, () => '已切换桌宠形象。');
+}
 $('copy-diagnostics').onclick = async () => {
   const text = diagnostics();
   try {

@@ -11,7 +11,7 @@ import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { todayTokens } from './usage.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
-import { cachedReadings, panelStyles, load as loadState, save as saveState, storeReadings } from './state.mjs';
+import { cachedReadings, panelStyles, petCharacters, load as loadState, save as saveState, storeReadings } from './state.mjs';
 import { adoptLegacyState, claudeDir, hudDir, isMac, magpieLanguage, pluginRoot, stateDir } from './paths.mjs';
 import { release as osRelease } from 'node:os';
 import { pluginState } from './lifecycle.mjs';
@@ -96,7 +96,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
   // Open appearance streams: a settings save reaches every floating window at
   // once, so the new opacity is visible without waiting for a poll.
   const appearanceWaiters = new Set();
-  const appearance = () => { const s = loadState(env); return { opacity: s.opacity, contentOpacity: s.contentOpacity, style: s.style, showTokens: s.showTokens }; };
+  const appearance = () => { const s = loadState(env); return { opacity: s.opacity, contentOpacity: s.contentOpacity, style: s.style, showTokens: s.showTokens, pet: s.pet }; };
   function pushAppearance() {
     for (const waiter of appearanceWaiters) waiter.respond();
   }
@@ -236,7 +236,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       accounts: (() => { const tokens = todayTokens(env); return q.accounts.map(a => ({ ...a, todayTokens: tokens.get(a.provider) || 0 })); })(),
       selection: visibleOnly(state.selection), floatingSelection: state.floatingSelection && visibleOnly(state.floatingSelection), floatingOrder: visibleOnly(state.floatingOrder || []),
       hud: { ...hud, selected: visibleOnly(hud.selected || []) },
-      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity, showTokens: state.showTokens },
+      float: (() => { const status = float.status(env); return { ...status, open: status.running || state.float.open }; })(), settings: { refreshSeconds: state.refreshSeconds, autoRefreshSeconds: state.autoRefreshSeconds, style: state.style, opacity: state.opacity, contentOpacity: state.contentOpacity, showTokens: state.showTokens, pet: state.pet },
       platform: process.platform,
       about: {
         version,
@@ -274,6 +274,14 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       return json(res, 200, { application: 'magpie-quota-hud', version, servicePid: process.pid });
     }
     if (guarded && !tokenOK) throw invalid('控制凭证已失效，请重新打开插件页面。', 403);
+    if (path === '/pet') {
+      if (req.method !== 'GET') throw invalid('method not allowed', 405);
+      const html = readFileSync(join(webDir, 'pet.html'), 'utf8')
+        .replace('__CONTROL_TOKEN__', controlToken)
+        .replace('<head>', `<head><script>window.QHUD_LANG=${JSON.stringify(magpieLanguage(env))}</script>`);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(html);
+    }
     if (path === '/' || path === '/settings' || path === '/index.html') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
       const lang = magpieLanguage(env);
@@ -403,6 +411,21 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
           if (typeof body.contentOpacity !== 'number' || body.contentOpacity < 0.1 || body.contentOpacity > 1) throw invalid('内容透明度需要在 10% 到 100% 之间。');
           patch.contentOpacity = body.contentOpacity;
         }
+        if (body.pet !== undefined) {
+          if (typeof body.pet !== 'object' || body.pet === null || Array.isArray(body.pet)) throw invalid('invalid pet settings');
+          const current = loadState(env).pet;
+          const pet = { ...current };
+          if (body.pet.enabled !== undefined) {
+            if (typeof body.pet.enabled !== 'boolean') throw invalid('pet.enabled must be true or false');
+            pet.enabled = body.pet.enabled;
+          }
+          if (body.pet.character !== undefined) {
+            if (!petCharacters.includes(body.pet.character)) throw invalid('unknown pet character');
+            pet.character = body.pet.character;
+          }
+          patch.pet = pet;
+          try { writeFileSync(join(stateDir(env), 'pet.json'), JSON.stringify(pet)); } catch { /* best effort */ }
+        }
         if (body.showTokens !== undefined) {
           if (typeof body.showTokens !== 'boolean') throw invalid('showTokens must be true or false');
           patch.showTokens = body.showTokens;
@@ -452,6 +475,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       try { adoptLegacyState(env); } catch { /* keep the old folder if it cannot move */ }
       try { chmodSync(stateDir(env), 0o700); } catch { /* best effort */ }
       try { writeFileSync(join(stateDir(env), 'lang'), `${magpieLanguage(env)}\n`); } catch { /* best effort */ }
+      try { writeFileSync(join(stateDir(env), 'pet.json'), JSON.stringify(loadState(env).pet)); } catch { /* best effort */ }
       if (hostPid) registerHost(hostPid);
       restore();
       watchdog = setInterval(restore, 30_000);

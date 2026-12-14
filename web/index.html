@@ -41,6 +41,16 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           </div>
           <p id="style-result" class="result" role="status"></p>
           <label class="automatic"><input id="show-tokens" type="checkbox">显示今日 Token 用量</label>
+          <h3>桌宠</h3>
+          <label class="automatic"><input id="pet-on" type="checkbox">显示桌宠</label>
+          <div id="pet-characters" class="style-grid pet-grid" role="radiogroup" aria-label="桌宠形象">
+            <button type="button" class="style-choice" role="radio" data-pet="fish" aria-checked="false">大肥鱼<small>圆滚滚</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="cousin" aria-checked="false">大表哥<small>墨镜西装</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="goku" aria-checked="false">悟空<small>赛亚人</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="saitama" aria-checked="false">埼玉<small>一拳</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="gojo" aria-checked="false">五条悟<small>白发眼罩</small></button>
+          </div>
+          <p class="note">它会跟着悬浮窗的大小变化，在窗外跳跃、探头、藏到窗后。</p>
           <div class="option"><label for="every">读取间隔</label><select id="every"><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
           <div class="option"><label for="auto">自动刷新</label><select id="auto"><option value="0">关闭</option><option value="300">5 分钟</option><option value="600">10 分钟</option><option value="900">15 分钟</option><option value="1800">30 分钟</option></select></div>
           <p class="note">读数比这个时间旧时，向 Magpie 请求刷新服务商数据（额度与用量）。自动刷新最多每分钟一次。</p>

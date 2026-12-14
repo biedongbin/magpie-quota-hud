@@ -14,6 +14,22 @@
 
   const map = L[lang] || L.en || {};
   const EXTRA = {
+    '已切换桌宠形象。': { en: 'Desk pet changed.', 'zh-TW': '已切換桌寵形象。', ja: 'デスクトップペットを変更しました。', de: 'Schreibtisch-Pet gewechselt.' },
+    '桌宠已隐藏。': { en: 'Desk pet hidden.', 'zh-TW': '桌寵已隱藏。', ja: 'デスクトップペットを非表示にしました。', de: 'Schreibtisch-Pet ausgeblendet.' },
+    '桌宠已打开。': { en: 'Desk pet shown.', 'zh-TW': '桌寵已開啟。', ja: 'デスクトップペットを表示しました。', de: 'Schreibtisch-Pet angezeigt.' },
+    '它会跟着悬浮窗的大小变化，在窗外跳跃、探头、藏到窗后。': { en: 'It scales with the floating window and hops outside, peeks out, or hides behind it.', 'zh-TW': '它會跟著懸浮窗的大小變化，在窗外跳躍、探頭、藏到窗後。', ja: 'ウィンドウの大きさに合わせて、外へ跳ねたり、覗いたり、後ろに隠れたりします。', de: 'Es passt sich der Fenstergröße an und springt hinaus, lugt hervor oder versteckt sich dahinter.' },
+    '白发眼罩': { en: 'White hair & blindfold', 'zh-TW': '白髮眼罩', ja: '白髪と目隠し', de: 'Weißes Haar & Augenbinde' },
+    '一拳': { en: 'One punch', 'zh-TW': '一拳', ja: 'ワンパン', de: 'Ein Schlag' },
+    '赛亚人': { en: 'Saiyan', 'zh-TW': '賽亞人', ja: 'サイヤ人', de: 'Saiyajin' },
+    '墨镜西装': { en: 'Sunglasses & suit', 'zh-TW': '墨鏡西裝', ja: 'サングラスとスーツ', de: 'Sonnenbrille & Anzug' },
+    '圆滚滚': { en: 'Round', 'zh-TW': '圓滾滾', ja: 'まるまる', de: 'Rund' },
+    '五条悟': { en: 'Gojo', 'zh-TW': '五條悟', ja: '五条悟', de: 'Gojo' },
+    '埼玉': { en: 'Saitama', 'zh-TW': '埼玉', ja: 'サイタマ', de: 'Saitama' },
+    '悟空': { en: 'Goku', 'zh-TW': '悟空', ja: '悟空', de: 'Goku' },
+    '大表哥': { en: 'Cool Cousin', 'zh-TW': '大表哥', ja: 'クールな従兄', de: 'Cooler Cousin' },
+    '大肥鱼': { en: 'Chubby Fish', 'zh-TW': '大肥魚', ja: 'ぷくぷく魚', de: 'Dicker Fisch' },
+    '显示桌宠': { en: 'Show desk pet', 'zh-TW': '顯示桌寵', ja: 'デスクトップペットを表示', de: 'Schreibtisch-Pet anzeigen' },
+    '桌宠': { en: 'Desk pet', 'zh-TW': '桌寵', ja: 'デスクトップペット', de: 'Schreibtisch-Pet' },
     '追加额度': { en: 'Quota appended', 'zh-TW': '已追加額度', ja: 'クォータ追加', de: 'Kontingent angehängt' },
     '独立状态栏': { en: 'Standalone status line', 'zh-TW': '獨立狀態列', ja: '単独ステータスバー', de: 'Eigene Statusleiste' },
     '替换额度': { en: 'Quota replaced', 'zh-TW': '已替換額度', ja: 'クォータ置換', de: 'Kontingent ersetzt' },

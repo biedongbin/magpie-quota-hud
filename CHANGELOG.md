@@ -2,6 +2,11 @@
 
 User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
 
+## 0.10.12
+
+- A desk pet lives in its own transparent window beside the floating HUD. It scales with the panel, has five characters (大肥鱼 / 大表哥 / 悟空 / 埼玉 / 五条悟), and cycles through 14 actions: idle, hop, dash left/right, peek top/bottom/head/tail, hide behind the panel, spin, sleep, wave, dance and flip.
+- The pet window can sit outside the HUD or behind it, so only a head or tail shows. Enable it and pick a character under **桌宠** in settings; the choice is saved.
+
 ## 0.10.11
 
 - npm metadata now leads with “OpenCode quota HUD” and adds compound OpenCode keywords, to rank for “quota”/“hud” in Magpie’s npm search (which reads only the first 30 npm results). The registry entry is unchanged.

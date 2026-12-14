@@ -73,6 +73,12 @@ static NSArray<NSValue *> *visibleScreens(void) {
 @property BOOL trackingSettingsDrag;
 @property NSRect settingsDragStart;
 @property NSRect compactDragStart;
+@property (strong) NSPanel *petPanel;
+@property (strong) WKWebView *petWeb;
+@property (strong) NSTimer *petTimer;
+@property (copy) NSString *petCharacter;
+@property (copy) NSString *petAction;
+@property NSInteger petTicks;
 @end
 
 @implementation QuotaController
@@ -111,9 +117,10 @@ static NSArray<NSValue *> *visibleScreens(void) {
                                                   NSMaxY(moved) - NSMaxY(start)), visibleScreens());
   }
   [self saveFrame];
+  [self placePetForAction:self.petAction animated:NO];
 }
-- (void)windowDidResize:(NSNotification *)n { [self saveFrame]; }
-- (void)applicationWillTerminate:(NSNotification *)n { [self saveFrame]; }
+- (void)windowDidResize:(NSNotification *)n { [self saveFrame]; [self placePetForAction:self.petAction animated:NO]; }
+- (void)applicationWillTerminate:(NSNotification *)n { [self saveFrame]; [self.petTimer invalidate]; [self.petPanel orderOut:nil]; }
 - (void)applicationDidChangeScreenParameters:(NSNotification *)n {
   self.trackingSettingsDrag = NO;
   NSArray *screens = visibleScreens();
@@ -231,11 +238,116 @@ static NSArray<NSValue *> *visibleScreens(void) {
   [self.web evaluateJavaScript:js completionHandler:nil];
 }
 
+
+- (CGFloat)petSize {
+  return clamp(self.panel.frame.size.width * 0.30, 64, 110);
+}
+
+- (void)applyPetCharacter {
+  NSString *name = self.petCharacter ?: @"fish";
+  NSString *js = [NSString stringWithFormat:@"window.qpet && window.qpet.setCharacter(%@)",
+                  [[NSString alloc] initWithData:[NSJSONSerialization dataWithJSONObject:@[name] options:0 error:NULL]
+                                        encoding:NSUTF8StringEncoding]];
+  js = [js stringByReplacingOccurrencesOfString:@"[" withString:@""];
+  js = [js stringByReplacingOccurrencesOfString:@"]" withString:@""];
+  [self.petWeb evaluateJavaScript:js completionHandler:nil];
+}
+
+- (void)createPet {
+  CGFloat size = [self petSize];
+  NSRect f = NSMakeRect(NSMaxX(self.panel.frame) - size * 0.1, NSMinY(self.panel.frame) + size * 0.05, size, size);
+  NSPanel *pet = [[NSPanel alloc] initWithContentRect:f
+      styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
+        backing:NSBackingStoreBuffered defer:NO];
+  pet.opaque = NO;
+  pet.backgroundColor = [NSColor clearColor];
+  pet.hasShadow = NO;
+  pet.level = NSFloatingWindowLevel;
+  pet.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
+      NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorStationary;
+  pet.hidesOnDeactivate = NO;
+  pet.releasedWhenClosed = NO;
+  pet.ignoresMouseEvents = YES;
+  self.petWeb = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, size, size) configuration:[WKWebViewConfiguration new]];
+  self.petWeb.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  self.petWeb.underPageBackgroundColor = [NSColor clearColor];
+  @try { [self.petWeb setValue:@NO forKey:@"drawsBackground"]; } @catch (NSException *e) { }
+  pet.contentView = self.petWeb;
+  self.petPanel = pet;
+  NSString *base = self.address ?: @"";
+  if (![base hasSuffix:@"/"]) base = [base stringByAppendingString:@"/"];
+  NSURL *url = [NSURL URLWithString:[base stringByAppendingString:@"pet"]];
+  if (url) [self.petWeb loadRequest:[NSURLRequest requestWithURL:url]];
+  [pet orderFrontRegardless];
+}
+
+- (void)placePetForAction:(NSString *)action animated:(BOOL)animated {
+  if (!self.petPanel) return;
+  NSRect p = self.panel.frame;
+  CGFloat s = [self petSize];
+  BOOL behind = NO;
+  NSRect f;
+  if ([action isEqualToString:@"jump-left"]) f = NSMakeRect(NSMinX(p) - s * 1.4, NSMinY(p) + s * 0.2, s, s);
+  else if ([action isEqualToString:@"jump-right"]) f = NSMakeRect(NSMaxX(p) + s * 0.4, NSMaxY(p) - s * 0.9, s, s);
+  else if ([action isEqualToString:@"peek-top"]) { behind = YES; f = NSMakeRect(NSMidX(p) - s / 2, NSMaxY(p) - s * 0.4, s, s); }
+  else if ([action isEqualToString:@"peek-bottom"]) { behind = YES; f = NSMakeRect(NSMidX(p) - s / 2, NSMinY(p) - s * 0.6, s, s); }
+  else if ([action isEqualToString:@"hide"]) { behind = YES; f = NSMakeRect(NSMidX(p) - s / 2, NSMidY(p) - s / 2, s, s); }
+  else if ([action isEqualToString:@"peek-head"]) { behind = YES; f = NSMakeRect(NSMaxX(p) - s * 0.8, NSMaxY(p) - s * 0.32, s, s); }
+  else if ([action isEqualToString:@"peek-tail"]) { behind = YES; f = NSMakeRect(NSMinX(p) - s * 0.2, NSMinY(p) - s * 0.55, s, s); }
+  else if ([action isEqualToString:@"hop"]) f = NSMakeRect(NSMaxX(p) - s * 0.35, NSMaxY(p) - s * 0.65, s, s);
+  else if ([action isEqualToString:@"sleep"]) f = NSMakeRect(NSMinX(p) - s * 0.55, NSMinY(p) - s * 0.45, s, s);
+  else if ([action isEqualToString:@"wave"]) f = NSMakeRect(NSMidX(p) - s / 2, NSMaxY(p) - s * 0.2, s, s);
+  else if ([action isEqualToString:@"dance"]) f = NSMakeRect(NSMinX(p) - s * 0.75, NSMaxY(p) - s * 0.75, s, s);
+  else if ([action isEqualToString:@"flip"]) f = NSMakeRect(NSMaxX(p) - s * 0.25, NSMidY(p) - s / 2, s, s);
+  else f = NSMakeRect(NSMaxX(p) - s * 0.1, NSMinY(p) + s * 0.05, s, s);
+  NSRect screen = visibleFrameFor(p, visibleScreens());
+  f.origin.x = clamp(NSMinX(f), NSMinX(screen), NSMaxX(screen) - s);
+  f.origin.y = clamp(NSMinY(f), NSMinY(screen), NSMaxY(screen) - s);
+  if (behind) [self.petPanel orderWindow:NSWindowBelow relativeTo:self.panel.windowNumber];
+  else [self.petPanel orderWindow:NSWindowAbove relativeTo:self.panel.windowNumber];
+  [self.petPanel setFrame:f display:YES animate:animated];
+}
+
+- (void)syncPet {
+  NSData *data = [NSData dataWithContentsOfFile:[self.stateDir stringByAppendingPathComponent:@"pet.json"]];
+  NSDictionary *d = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
+  BOOL enabled = [d isKindOfClass:NSDictionary.class] && d[@"enabled"] ? [d[@"enabled"] boolValue] : YES;
+  if (!enabled) {
+    [self.petPanel orderOut:nil];
+    self.petPanel = nil;
+    self.petWeb = nil;
+    return;
+  }
+  NSString *character = [d[@"character"] isKindOfClass:NSString.class] ? d[@"character"] : @"fish";
+  if (!self.petPanel) [self createPet];
+  if (![character isEqualToString:self.petCharacter ?: @""]) {
+    self.petCharacter = character;
+    [self applyPetCharacter];
+  }
+  [self placePetForAction:self.petAction animated:NO];
+}
+
+- (void)petTick {
+  if (!self.petPanel || !self.petWeb) return;
+  if (++self.petTicks % 3) return;
+  static NSString *actions[] = { @"idle", @"hop", @"jump-left", @"peek-top", @"jump-right", @"peek-bottom",
+                                 @"hide", @"peek-head", @"spin", @"sleep", @"wave", @"peek-tail", @"dance", @"flip" };
+  static int index = 0;
+  self.petAction = actions[index++ % (sizeof(actions) / sizeof(actions[0]))];
+  [self placePetForAction:self.petAction animated:YES];
+  NSString *css = self.petAction;
+  if ([css isEqualToString:@"jump-left"] || [css isEqualToString:@"jump-right"]) css = @"dash";
+  else if ([css hasPrefix:@"peek"]) css = @"peek";
+  NSString *js = [NSString stringWithFormat:@"window.qpet && window.qpet.play('%@')", css];
+  [self.petWeb evaluateJavaScript:js completionHandler:nil];
+}
+
 - (void)load {
   NSURL *url = [NSURL URLWithString:self.address];
   if (url) [self.web loadRequest:[NSURLRequest requestWithURL:url]];
 }
-- (void)webView:(WKWebView *)w didStartProvisionalNavigation:(WKNavigation *)n { [self setSettingsOpen:NO]; }
+- (void)webView:(WKWebView *)w didStartProvisionalNavigation:(WKNavigation *)n { if (w != self.petWeb) [self setSettingsOpen:NO]; }
+- (void)webView:(WKWebView *)w didFinishNavigation:(WKNavigation *)n { if (w == self.petWeb) [self applyPetCharacter]; }
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)w { [self load]; }
 - (void)webView:(WKWebView *)w didFailProvisionalNavigation:(WKNavigation *)n withError:(NSError *)e {
   if (e.code == NSURLErrorCancelled) return;
@@ -284,6 +396,13 @@ static NSArray<NSValue *> *visibleScreens(void) {
   self.panel.delegate = self;
   [self.panel orderFrontRegardless];
   [self load];
+  [self syncPet];
+  self.petTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(NSTimer *timer) {
+    QuotaController *c = self;
+    if (!c) { [timer invalidate]; return; }
+    [c syncPet];
+    [c petTick];
+  }];
   // A nonactivating WKWebView can miss pointerleave when another app is
   // active. WindowServer coordinates are authoritative for auto collapse.
   __weak QuotaController *weak = self;

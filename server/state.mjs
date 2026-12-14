@@ -11,12 +11,14 @@ import { stateDir, stateFile } from './paths.mjs';
 import { allowanceWindows } from './quotas.mjs';
 
 export const panelStyles = ['card', 'glass', 'compact', 'list', 'numbers'];
+export const petCharacters = ['fish', 'cousin', 'goku', 'saitama', 'gojo'];
 
 const defaults = {
   style: 'card',
   opacity: 1,          // the window's own background, 0.3–1
   contentOpacity: 1,   // logo, labels, values and meters, 0.1–1
   showTokens: true,    // today's token total after each account's quota
+  pet: { enabled: true, character: 'fish' }, // the desk pet
   selection: [],      // HUD slugs chosen for the export
   floatingOrder: [],
   floatingSelection: null, // null follows every account, [] hides all accounts
@@ -42,6 +44,10 @@ export function load(env = process.env) {
     opacity: Math.min(1, Math.max(0.3, Number(saved?.opacity) || defaults.opacity)),
     contentOpacity: Math.min(1, Math.max(0.1, Number(saved?.contentOpacity) || defaults.contentOpacity)),
     showTokens: saved?.showTokens !== false,
+    pet: {
+      enabled: saved?.pet?.enabled !== false,
+      character: petCharacters.includes(saved?.pet?.character) ? saved.pet.character : defaults.pet.character,
+    },
     selection: Array.isArray(saved?.selection) ? saved.selection : [],
     float: { ...defaults.float, ...(saved?.float || {}) },
   };
