@@ -270,6 +270,7 @@ static NSArray<NSValue *> *visibleScreens(void) {
   pet.ignoresMouseEvents = YES;
   self.petWeb = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, size, size) configuration:[WKWebViewConfiguration new]];
   self.petWeb.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  self.petWeb.navigationDelegate = self;
   self.petWeb.underPageBackgroundColor = [NSColor clearColor];
   @try { [self.petWeb setValue:@NO forKey:@"drawsBackground"]; } @catch (NSException *e) { }
   pet.contentView = self.petWeb;
