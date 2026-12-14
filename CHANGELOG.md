@@ -2,6 +2,10 @@
 
 User-facing changes, newest first. The plugin follows Magpie’s own release cadence; npm versions are independent.
 
+## 0.10.11
+
+- npm metadata now leads with “OpenCode quota HUD” and adds compound OpenCode keywords, to rank for “quota”/“hud” in Magpie’s npm search (which reads only the first 30 npm results). The registry entry is unchanged.
+
 ## 0.10.10
 
 - npm metadata now lists OpenCode keywords and mentions OpenCode in the description, so the package can also appear in Magpie’s “On npm” search results. The community `registry.json` entry is unchanged, and the plugin is still a Magpie page plugin.

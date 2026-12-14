@@ -1,7 +1,7 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.10.10",
-  "description": "Quota windows for every Magpie account, on the desktop and in Claude Code — useful alongside OpenCode and other agents",
+  "version": "0.10.11",
+  "description": "OpenCode quota HUD for Magpie: every account’s quota, usage and credit windows in a floating desktop panel and a Claude Code status line",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -36,7 +36,13 @@
     "usage-tracking",
     "claude-statusline",
     "opencode",
-    "opencode-plugin"
+    "opencode-plugin",
+    "opencode-quota",
+    "opencode-hud",
+    "opencode-statusline",
+    "opencode-usage",
+    "quota-hud",
+    "token-usage"
   ],
   "license": "MIT",
   "engines": {
