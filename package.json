@@ -1,6 +1,6 @@
 {
   "name": "magpie-quota-hud",
-  "version": "0.10.12",
+  "version": "0.13.0",
   "description": "OpenCode quota HUD for Magpie: every account’s quota, usage and credit windows in a floating desktop panel and a Claude Code status line",
   "type": "module",
   "main": "index.js",
@@ -18,7 +18,17 @@
     "LICENSE",
     "page",
     "docs/architecture.md",
-    "page/icon.svg"
+    "page/icon.svg",
+    "docs/pets/ATTRIBUTION.md",
+    "docs/pets/preview.html",
+    "docs/pets/overview.jpg",
+    "docs/pets/sheets",
+    "docs/pets/sources",
+    "docs/desktop-pet-delivery.md",
+    "docs/pets/reginald-before-after.jpg",
+    "scripts",
+    "docs/desktop-pet-requirements.md",
+    "docs/desktop-pet-research.md"
   ],
   "keywords": [
     "magpie",

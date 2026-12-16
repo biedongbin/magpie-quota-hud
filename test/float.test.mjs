@@ -71,17 +71,20 @@ test('repeated opens retain a single owner and a closed helper can be reopened',
 test('AppKit preserves compact frames and only grants keyboard focus to settings', mac, async (t) => {
   const env = sandbox(t);
   const probe = join(env.HOME, 'panel-test');
-  const compile = spawnSync('/usr/bin/clang', ['-fobjc-arc', '-framework', 'Cocoa', '-framework', 'WebKit',
+  const compile = spawnSync('/usr/bin/clang', ['-fobjc-arc', '-framework', 'Cocoa', '-framework', 'WebKit', '-framework', 'CoreGraphics',
     '-I', dirname(sourcePath()), '-x', 'objective-c', '-', '-o', probe], { input: nativeProbe, encoding: 'utf8' });
   assert.equal(compile.status, 0, compile.stderr);
   const result = await exec(probe, [env.HOME], { timeout: 20000 });
-  assert.match(result.stdout, /focus and geometry OK/);
+  // WindowServer refuses key windows while the console is asleep/locked; the
+  // geometry and keyboard-focus stages need an unlocked display.
+  assert.match(result.stdout, /focus and geometry OK|focus check skipped: display asleep/);
 });
 
 const nativeProbe = `
 #define main helper_main
 #import "float.m"
 #undef main
+#import <CoreGraphics/CoreGraphics.h>
 #define CHECK(condition) do { if (!(condition)) { fprintf(stderr, "failed: %s at %d\\n", #condition, __LINE__); exit(1); } } while (0)
 
 int main(int argc, const char *argv[]) {
@@ -93,7 +96,21 @@ int main(int argc, const char *argv[]) {
     CHECK(NSContainsRect(primary, recoverFrame(compact, @[screens[0]])));
     CHECK(NSContainsRect(secondary, recoverFrame(NSMakeRect(-980, 25, 400, 560), screens)));
     CHECK(NSContainsRect(primary, recoverFrame(NSMakeRect(990, 400, 900, 1500), screens)));
+    // Only the pet's character band accepts pointer events; the transparent
+    // canvas corners and the 8.3% band that overlaps the HUD stay click-through.
+    NSRect petFrame = NSMakeRect(100, 50, 320, 180);
+    CHECK(petPointInside(petFrame, NSMakePoint(260, 131)));
+    CHECK(petPointInside(petFrame, NSMakePoint(260, 190)));
+    CHECK(petPointInside(petFrame, NSMakePoint(190, 110)));
+    CHECK(!petPointInside(petFrame, NSMakePoint(260, 60)));
+    CHECK(!petPointInside(petFrame, NSMakePoint(105, 225)));
+    CHECK(!petPointInside(petFrame, NSMakePoint(415, 131)));
+    CHECK(!petPointInside(petFrame, NSMakePoint(260, 230)));
 
+    if (CGDisplayIsAsleep(CGMainDisplayID())) {
+      puts("focus check skipped: display asleep");
+      return 0;
+    }
     NSApplication *app = [NSApplication sharedApplication];
     [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
     QuotaController *c = [QuotaController new];

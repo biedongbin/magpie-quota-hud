@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { chmodSync, createReadStream, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { magpieUI, openStar } from './magpie-ui.mjs';
 import * as float from './float.mjs';
@@ -11,7 +11,7 @@ import { exportHud, hudStatus, removeHud } from './hud.mjs';
 import { magpiePort, keptQuotas, refreshQuotas } from './magpie.mjs';
 import { todayTokens } from './usage.mjs';
 import { accountStatusRevision, describeAll, enabledQuotaRows, slugFor, writeReadingsCache } from './quotas.mjs';
-import { cachedReadings, panelStyles, petCharacters, load as loadState, save as saveState, storeReadings } from './state.mjs';
+import { cachedReadings, panelStyles, petActivities, petCharacters, petSizes, load as loadState, save as saveState, storeReadings } from './state.mjs';
 import { adoptLegacyState, claudeDir, hudDir, isMac, magpieLanguage, pluginRoot, stateDir } from './paths.mjs';
 import { release as osRelease } from 'node:os';
 import { pluginState } from './lifecycle.mjs';
@@ -27,6 +27,83 @@ for (const provider of ['codex', 'zcode', 'ollama-cloud', 'clinepass']) {
 }
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 export const defaultPort = 3483;
+
+const petsDir = resolve(webDir, 'pets');
+const petMediaTypes = new Map([
+  ['.json', 'application/json; charset=utf-8'],
+  ['.webm', 'video/webm'],
+  ['.mov', 'video/quicktime'],
+  ['.png', 'image/png'],
+  ['.webp', 'image/webp'],
+]);
+// Serve the pet's static media from web/pets only. Paths come from the page,
+// so a decoded ".." or a path that resolves outside the folder is refused
+// outright rather than looked up.
+function petAssetPath(pathname) {
+  if (!pathname.startsWith('/pets/')) return null;
+  let decoded;
+  try { decoded = decodeURIComponent(pathname.slice('/pets/'.length)); }
+  catch { throw invalid('无效的资源路径。'); }
+  if (!decoded || decoded.includes('\0') || decoded.includes('\\')) throw invalid('禁止访问该路径。', 403);
+  const segments = decoded.split('/');
+  if (segments.some(segment => !segment || segment === '.' || segment === '..')) throw invalid('禁止访问该路径。', 403);
+  const target = resolve(petsDir, ...segments);
+  if (target !== petsDir && !target.startsWith(petsDir + sep)) throw invalid('禁止访问该路径。', 403);
+  return { target, manifest: decoded === 'manifest.json' };
+}
+function parseRange(header, size) {
+  if (typeof header !== 'string' || !header.startsWith('bytes=')) return null;
+  const spec = header.slice('bytes='.length).trim();
+  if (!spec || spec.includes(',')) return undefined;
+  const match = /^(\d*)-(\d*)$/.exec(spec);
+  if (!match || (!match[1] && !match[2])) return undefined;
+  let start, end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (!Number.isSafeInteger(suffix) || suffix <= 0) return undefined;
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Number(match[2]) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return undefined;
+    if (end < start) return undefined;
+    end = Math.min(end, size - 1);
+  }
+  if (start >= size || start < 0 || end < start) return undefined;
+  return { start, end };
+}
+function servePetAsset(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw invalid('method not allowed', 405);
+  const found = petAssetPath(pathname);
+  if (!found) throw invalid('not found', 404);
+  let info;
+  try { info = statSync(found.target); } catch { throw invalid('not found', 404); }
+  if (!info.isFile()) throw invalid('not found', 404);
+  const headers = {
+    'content-type': petMediaTypes.get(extname(found.target).toLowerCase()) || 'application/octet-stream',
+    'cache-control': found.manifest ? 'no-store' : 'public, max-age=3600',
+    'accept-ranges': 'bytes',
+    'x-content-type-options': 'nosniff',
+  };
+  const range = req.headers.range === undefined ? null : parseRange(req.headers.range, info.size);
+  if (range === undefined) {
+    res.writeHead(416, { ...headers, 'content-range': `bytes */${info.size}` });
+    return res.end();
+  }
+  if (range) {
+    res.writeHead(206, {
+      ...headers,
+      'content-range': `bytes ${range.start}-${range.end}/${info.size}`,
+      'content-length': range.end - range.start + 1,
+    });
+    if (req.method === 'HEAD') return res.end();
+    return createReadStream(found.target, { start: range.start, end: range.end }).on('error', e => res.destroy(e)).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'content-length': info.size });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(found.target).on('error', e => res.destroy(e)).pipe(res);
+}
 
 function invalid(message, status = 400) {
   return Object.assign(new Error(message), { httpStatus: status });
@@ -282,6 +359,7 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end(html);
     }
+    if (path === '/pets' || path.startsWith('/pets/')) return servePetAsset(req, res, path);
     if (path === '/' || path === '/settings' || path === '/index.html') {
       if (req.method !== 'GET') throw invalid('method not allowed',405);
       const lang = magpieLanguage(env);
@@ -412,19 +490,30 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
           patch.contentOpacity = body.contentOpacity;
         }
         if (body.pet !== undefined) {
-          if (typeof body.pet !== 'object' || body.pet === null || Array.isArray(body.pet)) throw invalid('invalid pet settings');
+          if (typeof body.pet !== 'object' || body.pet === null || Array.isArray(body.pet)) throw invalid('桌宠设置无效。');
           const current = loadState(env).pet;
           const pet = { ...current };
           if (body.pet.enabled !== undefined) {
-            if (typeof body.pet.enabled !== 'boolean') throw invalid('pet.enabled must be true or false');
+            if (typeof body.pet.enabled !== 'boolean') throw invalid('桌宠开关需要为开启或关闭。');
             pet.enabled = body.pet.enabled;
           }
           if (body.pet.character !== undefined) {
-            if (!petCharacters.includes(body.pet.character)) throw invalid('unknown pet character');
+            if (!petCharacters.includes(body.pet.character)) throw invalid('请选择有效的桌宠角色。');
             pet.character = body.pet.character;
           }
+          if (body.pet.size !== undefined) {
+            if (!petSizes.includes(body.pet.size)) throw invalid('请选择小、中或大的桌宠大小。');
+            pet.size = body.pet.size;
+          }
+          if (body.pet.activity !== undefined) {
+            if (!petActivities.includes(body.pet.activity)) throw invalid('请选择安静、正常或活泼的活跃度。');
+            pet.activity = body.pet.activity;
+          }
+          if (body.pet.allowLeave !== undefined) {
+            if (typeof body.pet.allowLeave !== 'boolean') throw invalid('允许离开悬浮窗范围需要为开启或关闭。');
+            pet.allowLeave = body.pet.allowLeave;
+          }
           patch.pet = pet;
-          try { writeFileSync(join(stateDir(env), 'pet.json'), JSON.stringify(pet)); } catch { /* best effort */ }
         }
         if (body.showTokens !== undefined) {
           if (typeof body.showTokens !== 'boolean') throw invalid('showTokens must be true or false');
@@ -434,7 +523,13 @@ export function createService({ env = process.env, port = Number(env.QHUD_PORT) 
         if (Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600) patch.refreshSeconds = seconds;
         const auto = body.autoRefreshSeconds;
         if (auto === 0 || (Number.isInteger(auto) && auto >= 60 && auto <= 3600)) patch.autoRefreshSeconds = auto;
-        if (Object.keys(patch).length) { saveState(patch, env); pushAppearance(); }
+        if (Object.keys(patch).length) {
+          saveState(patch, env);
+          if (patch.pet) {
+            try { writeFileSync(join(stateDir(env), 'pet.json'), JSON.stringify(patch.pet)); } catch { /* best effort */ }
+          }
+          pushAppearance();
+        }
         break;
       }
       default: throw invalid('not found', 404);

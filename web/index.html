@@ -41,16 +41,6 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           </div>
           <p id="style-result" class="result" role="status"></p>
           <label class="automatic"><input id="show-tokens" type="checkbox">显示今日 Token 用量</label>
-          <h3>桌宠</h3>
-          <label class="automatic"><input id="pet-on" type="checkbox">显示桌宠</label>
-          <div id="pet-characters" class="style-grid pet-grid" role="radiogroup" aria-label="桌宠形象">
-            <button type="button" class="style-choice" role="radio" data-pet="fish" aria-checked="false">大肥鱼<small>圆滚滚</small></button>
-            <button type="button" class="style-choice" role="radio" data-pet="cousin" aria-checked="false">大表哥<small>墨镜西装</small></button>
-            <button type="button" class="style-choice" role="radio" data-pet="goku" aria-checked="false">悟空<small>赛亚人</small></button>
-            <button type="button" class="style-choice" role="radio" data-pet="saitama" aria-checked="false">埼玉<small>一拳</small></button>
-            <button type="button" class="style-choice" role="radio" data-pet="gojo" aria-checked="false">五条悟<small>白发眼罩</small></button>
-          </div>
-          <p class="note">它会跟着悬浮窗的大小变化，在窗外跳跃、探头、藏到窗后。</p>
           <div class="option"><label for="every">读取间隔</label><select id="every"><option value="30">30 秒</option><option value="60">1 分钟</option><option value="120">2 分钟</option><option value="300">5 分钟</option></select></div>
           <div class="option"><label for="auto">自动刷新</label><select id="auto"><option value="0">关闭</option><option value="300">5 分钟</option><option value="600">10 分钟</option><option value="900">15 分钟</option><option value="1800">30 分钟</option></select></div>
           <p class="note">读数比这个时间旧时，向 Magpie 请求刷新服务商数据（额度与用量）。自动刷新最多每分钟一次。</p>
@@ -62,6 +52,22 @@ window.addEventListener('unhandledrejection', e => { document.body.innerHTML = '
           <p id="floating-result" class="result" role="status"></p>
         </section>
         <div class="settings-right">
+        <section class="group" aria-labelledby="pet-title">
+          <div class="section-head"><h2 id="pet-title">桌宠</h2></div>
+          <label class="automatic"><input id="pet-on" type="checkbox">显示桌宠</label>
+          <div id="pet-characters" class="style-grid pet-grid" role="radiogroup" aria-label="桌宠形象">
+            <button type="button" class="style-choice" role="radio" data-pet="dafeiyu" aria-checked="false">大肥鱼<small>蓝发鲸鱼娘</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="tom" aria-checked="false">Tom<small>猫和老鼠</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="bugs" aria-checked="false">兔八哥<small>乐一通</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="droopy" aria-checked="false">德鲁比<small>垂耳狗</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="muscles" aria-checked="false">大表哥<small>Muscles Mouse</small></button>
+            <button type="button" class="style-choice" role="radio" data-pet="reginald" aria-checked="false">雷金纳德狐<small>单片眼镜</small></button>
+          </div>
+          <div class="option"><label for="pet-size">桌宠大小</label><select id="pet-size"><option value="small">小</option><option value="medium">中</option><option value="large">大</option></select></div>
+          <div class="option"><label for="pet-activity">活跃度</label><select id="pet-activity"><option value="quiet">安静</option><option value="normal">正常</option><option value="playful">活泼</option></select></div>
+          <label class="automatic"><input id="pet-roam" type="checkbox">允许离开悬浮窗范围</label>
+          <p class="note">桌宠会用动作片段跟着悬浮窗跳跃、探头、藏到窗后。</p>
+        </section>
         <section class="group" aria-labelledby="hud-title">
           <div class="section-head"><h2 id="hud-title">Claude Code 状态栏</h2><span id="hud-state" class="hint"></span></div>
           <h3 id="export-accounts">显示的账号</h3>

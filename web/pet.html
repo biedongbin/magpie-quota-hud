@@ -3,60 +3,581 @@
 <head>
 <meta charset="utf-8">
 <meta name="quota-control" content="__CONTROL_TOKEN__">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desk pet</title>
 <style>
   html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; }
-  #pet { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: grab; }
-  #pet svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 3px rgba(0,0,0,.18)); transform-origin: 50% 85%; }
-  #pet.a-hop svg { animation: hop .55s ease-out; }
-  #pet.a-dash svg { animation: dash .5s ease-in-out; }
-  #pet.a-spin svg { animation: spin .8s ease-in-out; }
-  #pet.a-sleep svg { animation: sleep 2.2s ease-in-out infinite; }
-  #pet.a-wave svg { animation: wave .7s ease-in-out 2; }
-  #pet.a-peek svg { animation: peek .6s ease-out; }
-  #pet.a-hide svg { animation: hide .5s ease-in; }
-  #pet.a-dance svg { animation: dance .8s ease-in-out 2; }
-  #pet.a-flip svg { animation: flip .6s ease-in-out; }
-  #pet.a-idle svg { animation: bob 3s ease-in-out infinite; }
-  @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4%)} }
-  @keyframes hop { 0%{transform:translateY(0) scale(1)} 35%{transform:translateY(-45%) scale(1.05,.95)} 70%{transform:translateY(-8%) scale(.96,1.04)} 100%{transform:translateY(0)} }
-  @keyframes dash { 0%{transform:translateX(0) rotate(0)} 40%{transform:translateX(12%) rotate(10deg)} 100%{transform:translateX(0) rotate(0)} }
-  @keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
-  @keyframes sleep { 0%,100%{transform:rotate(-4deg) translateY(2%)} 50%{transform:rotate(-4deg) translateY(4%)} }
-  @keyframes wave { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-10deg)} 75%{transform:rotate(10deg)} }
-  @keyframes peek { 0%{transform:translateY(35%) scaleY(.7)} 60%{transform:translateY(-8%) scaleY(1.06)} 100%{transform:none} }
-  @keyframes hide { 0%{transform:translateY(-10%)} 100%{transform:translateY(28%) scaleY(.72)} }
-  @keyframes dance { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg) translateY(-6%)} }
-  @keyframes flip { 0%{transform:scaleX(1)} 50%{transform:scaleX(-1)} 100%{transform:scaleX(1)} }
+  body { pointer-events: none; -webkit-user-select: none; user-select: none; }
+  #pet {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; background: transparent; display: block;
+    pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none;
+  }
+  #pet::-webkit-media-controls, #pet::-webkit-media-controls-enclosure { display: none !important; }
 </style>
 </head>
 <body>
-  <div id="pet" class="a-idle"></div>
+  <video id="pet" muted playsinline preload="auto" disablepictureinpicture></video>
 <script>
 (() => {
-  const CHARACTERS = {
-    fish: `<svg viewBox="0 0 100 100"><ellipse cx="47" cy="56" rx="31" ry="24" fill="#f59e0b"/><path d="M76 56 L96 39 L92 56 L96 73 Z" fill="#fb923c"/><circle cx="33" cy="49" r="5" fill="#fff"/><circle cx="32" cy="50" r="2.4" fill="#1f2937"/><path d="M42 66 Q50 71 58 66" stroke="#b45309" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M24 40 Q18 31 26 27" stroke="#fbbf24" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`,
-    cousin: `<svg viewBox="0 0 100 100"><path d="M25 96 Q27 70 50 68 Q73 70 75 96 Z" fill="#1f2937"/><circle cx="50" cy="43" r="22" fill="#f3c39b"/><path d="M30 34 H70 V46 H30 Z" fill="#111827"/><rect x="34" y="36" width="14" height="8" rx="3" fill="#374151"/><rect x="52" y="36" width="14" height="8" rx="3" fill="#374151"/><path d="M48 36 H52" stroke="#111827" stroke-width="3"/><path d="M43 57 Q50 61 57 57" stroke="#a16207" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M50 68 L50 80" stroke="#f8fafc" stroke-width="4"/><path d="M41 71 L50 80 L59 71" stroke="#ef4444" stroke-width="4" fill="none"/></svg>`,
-    goku: `<svg viewBox="0 0 100 100"><path d="M22 96 Q26 70 50 68 Q74 70 78 96 Z" fill="#f97316"/><path d="M38 70 L50 86 L62 70" fill="#1d4ed8"/><circle cx="50" cy="43" r="21" fill="#f3c39b"/><path d="M27 38 L20 24 L35 31 L35 17 L47 29 L52 13 L60 29 L73 18 L72 32 L84 27 L73 41 L67 36 Q50 30 33 36 Z" fill="#111827"/><circle cx="42" cy="44" r="3" fill="#111827"/><circle cx="58" cy="44" r="3" fill="#111827"/><path d="M42 55 Q50 61 58 55" stroke="#7c2d12" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`,
-    saitama: `<svg viewBox="0 0 100 100"><path d="M22 96 Q25 72 50 70 Q75 72 78 96 Z" fill="#dc2626"/><circle cx="50" cy="43" r="22" fill="#fde7d2"/><path d="M28 41 Q31 20 50 19 Q69 20 72 41 Q60 32 50 33 Q40 32 28 41 Z" fill="#f8fafc"/><circle cx="42" cy="45" r="2.8" fill="#111827"/><circle cx="58" cy="45" r="2.8" fill="#111827"/><path d="M44 56 Q50 58 56 56" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M30 80 Q50 70 70 80" stroke="#fca5a5" stroke-width="2" fill="none" opacity=".6"/></svg>`,
-    gojo: `<svg viewBox="0 0 100 100"><path d="M20 96 Q24 70 50 68 Q76 70 80 96 Z" fill="#111827"/><circle cx="50" cy="44" r="22" fill="#f5d0b5"/><path d="M26 39 Q28 15 50 14 Q72 15 74 39 L68 28 L62 38 L57 25 L50 37 L43 24 L38 37 L33 27 Z" fill="#f8fafc"/><rect x="28" y="39" width="44" height="12" rx="6" fill="#0f172a"/><path d="M44 60 Q50 63 56 60" stroke="#b45309" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M50 68 L50 84" stroke="#e5e7eb" stroke-width="3"/></svg>`,
+  'use strict';
+
+  const ua = navigator.userAgent || '';
+  const isWebKit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua);
+  const reducedQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reducedMotion = !!(reducedQuery && reducedQuery.matches);
+
+  const video = document.getElementById('pet');
+  const state = {
+    manifest: null,
+    manifestVersion: 1,
+    character: 'dafeiyu',
+    activity: 'normal',
+    allowLeave: false,
+    action: null,
+    started: false,
+    configReceived: false,
+    nativeBridge: !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pet),
+    pendingStart: 0,
+    generation: 0,
+    lastSpecial: null,
+    repeat: 0,
+    scheduleTimer: 0,
+    actionTimer: 0,
+    advanceCurrent: false,
+    quietReturn: 'normal',
+    lastRefreshReaction: 0,
+    rotation: [],
+    rotationKey: '',
+    rotationLast: null,
   };
-  const pet = document.getElementById('pet');
-  let timer;
+  let pointer = null;
+
+  // Motion vocabulary understood by the native helper. Unknown values are
+  // treated as a stationary signature action there; the default keeps old
+  // manifests safe.
+  const MOTIONS = new Set(['idle', 'walk', 'run', 'jump', 'leap', 'fall', 'land', 'peek', 'peek-side', 'hide',
+                           'sleep', 'wave', 'spin', 'dance', 'signature']);
+  const STATIONARY = new Set(['idle', 'sleep', 'wave', 'signature']);
+
+  function log(...args) { try { console.log('[qpet]', ...args); } catch { /* noop */ } }
+
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+
+  function postPet(message) {
+    try {
+      const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pet;
+      if (bridge && typeof bridge.postMessage === 'function') bridge.postMessage(message);
+    } catch (err) { /* browser preview without the native bridge */ }
+  }
+
+  function currentClips() {
+    const chars = state.manifest && state.manifest.characters;
+    if (!chars) return null;
+    const entry = chars[state.character] || chars.dafeiyu || Object.values(chars)[0];
+    if (!entry || !entry.clips || !Object.keys(entry.clips).length) return null;
+    return entry.clips;
+  }
+
+  function clipFor(action) {
+    const clips = currentClips();
+    return clips && clips[action] ? clips[action] : null;
+  }
+
+  function holdMs(clip, fallbackSec) {
+    const raw = clip && (clip.hold != null ? clip.hold : clip.seconds != null ? clip.seconds : fallbackSec);
+    const sec = Number.isFinite(Number(raw)) && Number(raw) > 0 ? Number(raw) : fallbackSec;
+    return Math.round(clamp(sec * 1000, 800, 10000));
+  }
+
+  function mediaUrl(clip) {
+    if (!clip) return null;
+    const rel = isWebKit ? clip.mov : clip.webm;
+    if (!rel) return null;
+    return '/pets/' + String(rel).replace(/^\/+/, '') + '?v=' + encodeURIComponent(String(state.manifestVersion));
+  }
+
+  function tellNative(kind, durationMs) {
+    try {
+      const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pet;
+      if (bridge && typeof bridge.postMessage === 'function') {
+        bridge.postMessage({ op: 'motion', kind: kind || 'idle', duration: Number(durationMs) || 2500 });
+      }
+    } catch (err) { /* the page also runs in ordinary browsers */ }
+    log('motion', kind, durationMs);
+  }
+
+  function stopTimers() {
+    if (state.scheduleTimer) { clearTimeout(state.scheduleTimer); state.scheduleTimer = 0; }
+    if (state.actionTimer) { clearTimeout(state.actionTimer); state.actionTimer = 0; }
+  }
+
+  function showClip(clip, action, loop) {
+    const url = mediaUrl(clip);
+    const generation = ++state.generation;
+    state.action = action;
+    if (!url) { log('missing clip', action); return generation; }
+    try {
+      video.loop = !!loop;
+      video.removeAttribute('src');
+      video.load();
+      video.src = url;
+      video.load();
+      const p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(err => {
+          if (generation !== state.generation) return;
+          if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return;
+          log('play error', action, err && err.message);
+          // Retry once from the idle state; avoid spinning if idle fails too.
+          if (action !== 'idle') playIdle('play-error');
+        });
+      }
+    } catch (err) { log('show error', action, err && err.message); }
+    document.documentElement.dataset.action = action || '';
+    return generation;
+  }
+
+  function allowedActions() {
+    const clips = currentClips();
+    if (!clips) return [];
+    let names = Object.keys(clips).filter(name => name !== 'idle');
+    // Quiet only rests; it never runs or jumps.
+    if (state.activity === 'quiet') names = names.filter(name => (clips[name].motion || 'signature') === 'sleep' || name === 'sleep');
+    // Reduced motion keeps expression clips but never moves the pet window.
+    if (reducedMotion) names = names.filter(name => STATIONARY.has(clips[name].motion || 'signature'));
+    return names;
+  }
+
+  // Aliases that replay the idle clip (Reginald's spin/dance, Dafeiyu's hide,
+  // ...) look like a snap back to the first action while a round is running.
+  // They stay valid manifest triggers, but the automatic/click rotation only
+  // uses actions with their own visual clip.
+  function rotationNames() {
+    const clips = currentClips() || {};
+    const idleFile = clips.idle && clips.idle.webm;
+    return allowedActions().filter(name => {
+      const clip = clips[name];
+      return clip && (!idleFile || clip.webm !== idleFile);
+    });
+  }
+
+  function chooseAction() {
+    return nextRotationAction();
+  }
+
+  function rotationKey() {
+    return state.character + '|' + state.activity + '|' + (reducedMotion ? 'reduced' : 'full');
+  }
+
+  function shuffleNames(names) {
+    const bag = names.slice();
+    for (let i = bag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    return bag;
+  }
+
+  function refillRotation(names) {
+    state.rotation = shuffleNames(names);
+    state.rotationKey = rotationKey();
+    if (state.rotation.length > 1 && state.rotationLast && state.rotation[0] === state.rotationLast) {
+      const swap = state.rotation.findIndex(name => name !== state.rotationLast);
+      if (swap > 0) [state.rotation[0], state.rotation[swap]] = [state.rotation[swap], state.rotation[0]];
+    }
+  }
+
+  // One round contains every currently eligible action exactly once. Both the
+  // automatic schedule and pointer clicks advance this same shuffle bag, so
+  // every action (walking, jumping, peeking, signatures...) gets a turn before
+  // the bag is reshuffled.
+  function nextRotationAction() {
+    const names = rotationNames();
+    if (!names.length) return null;
+    if (state.rotationKey !== rotationKey() || !state.rotation.length) refillRotation(names);
+    while (state.rotation.length && !names.includes(state.rotation[0])) state.rotation.shift();
+    if (!state.rotation.length) refillRotation(names);
+    const action = state.rotation.shift();
+    state.rotationLast = action;
+    return action;
+  }
+
+  function nextDelay() {
+    if (state.activity === 'playful') return 900 + Math.random() * 1500;
+    if (state.activity === 'quiet') return 8000 + Math.random() * 8000;
+    return 1600 + Math.random() * 2400;
+  }
+
+  function scheduleNext() {
+    if (state.scheduleTimer) clearTimeout(state.scheduleTimer);
+    const wait = nextDelay();
+    state.scheduleTimer = setTimeout(() => {
+      state.scheduleTimer = 0;
+      if (state.action !== 'idle') return;
+      const next = chooseAction();
+      if (!next) { scheduleNext(); return; }
+      runSpecial(next, { advance: true });
+    }, wait);
+  }
+
+  function playIdle(reason) {
+    const clips = currentClips();
+    if (!clips) return;
+    stopTimers();
+    const id = clips.idle ? 'idle' : Object.keys(clips)[0];
+    const clip = clips[id];
+    if (!clip) return;
+    const duration = holdMs(clip, 7);
+    state.advanceCurrent = false;
+    showClip(clip, 'idle', true);
+    tellNative('idle', duration);
+    state.scheduleTimer = 0;
+    // Idle loops continuously; a separate timer decides when to try a special action.
+    const wait = nextDelay();
+    state.scheduleTimer = setTimeout(() => {
+      state.scheduleTimer = 0;
+      if (state.action !== 'idle') return;
+      const next = chooseAction();
+      if (!next) { scheduleNext(); return; }
+      runSpecial(next, { advance: true });
+    }, wait);
+    log('idle', reason || '');
+  }
+
+  // A rotation action runs to completion, then immediately starts the next
+  // buffered action. Only after a full round is exhausted does the pet rest on
+  // idle (for nextDelay) before a new shuffled round begins.
+  function continueRotation() {
+    if (!state.started) return;
+    const clips = currentClips();
+    if (!clips) { playIdle('no-clips'); return; }
+    if (!allowedActions().length) { playIdle('no-actions'); return; }
+    const key = rotationKey();
+    if (state.rotationKey !== key) { state.rotation = []; state.rotationKey = key; }
+    if (!state.rotation.length) { playIdle('round-rest'); return; }
+    const next = nextRotationAction();
+    if (!next) { playIdle('rotation-empty'); return; }
+    runSpecial(next, { advance: true });
+  }
+
+  function finishTimedAction(reason) {
+    if (!state.started) return;
+    if (state.action === 'idle' || state.action === 'drag') return;
+    const advance = !!state.advanceCurrent;
+    state.advanceCurrent = false;
+    if (advance) continueRotation();
+    else playIdle(reason);
+  }
+
+  function runSpecial(action, opts) {
+    const clips = currentClips();
+    const clip = clips && clips[action];
+    if (!clip) { playIdle('missing-action'); return; }
+    const advance = !!(opts && opts.advance);
+    stopTimers();
+    if (action === state.lastSpecial) state.repeat += 1;
+    else { state.lastSpecial = action; state.repeat = 1; }
+    const loop = !!clip.loop;
+    let duration = holdMs(clip, 3);
+    if (!loop && Number(clip.seconds) > 0) duration = Math.min(duration, Math.round(Number(clip.seconds) * 1000));
+    duration = Math.round(clamp(duration, 800, 10000));
+    const motion = reducedMotion ? 'idle' : (MOTIONS.has(clip.motion) ? clip.motion : 'signature');
+    const generation = showClip(clip, action, loop);
+    tellNative(motion, duration);
+    state.advanceCurrent = advance;
+    state.actionTimer = setTimeout(() => {
+      state.actionTimer = 0;
+      if (generation !== state.generation || state.action === 'idle') return;
+      finishTimedAction('done');
+    }, duration + 60);
+    log('action', action, motion, duration, loop ? 'loop' : 'once');
+  }
+
+  function runReaction(action, opts) {
+    const options = opts || {};
+    const clips = currentClips();
+    const clip = clips && clips[action];
+    if (!clip) return false;
+    stopTimers();
+    const cap = Math.round(clamp(Number(options.maxMs) || 10000, 800, 10000));
+    let duration = holdMs(clip, 3);
+    if (Number(clip.seconds) > 0) duration = Math.min(duration, Math.round(Number(clip.seconds) * 1000));
+    duration = Math.round(clamp(Math.min(duration, cap), 800, 10000));
+    const motion = reducedMotion ? 'idle' : (MOTIONS.has(clip.motion) ? clip.motion : 'signature');
+    const generation = showClip(clip, action, false);
+    if (options.tellNative !== false) tellNative(motion, duration);
+    state.advanceCurrent = !!options.advance;
+    if (action === state.lastSpecial) state.repeat += 1;
+    else { state.lastSpecial = action; state.repeat = 1; }
+    state.actionTimer = setTimeout(() => {
+      state.actionTimer = 0;
+      if (generation !== state.generation || state.action === 'idle') return;
+      finishTimedAction('reaction-done');
+    }, duration + 60);
+    log('reaction', action, motion, duration);
+    return true;
+  }
+
+  function tapReaction() {
+    const action = nextRotationAction();
+    // Clicking advances the shared action rotation; every action (including
+    // moving and signature clips) gets a turn, then chains straight on to the
+    // next buffered action without returning to idle in between.
+    return action ? runReaction(action, { advance: true }) : false;
+  }
+
+  function randomActionReaction() {
+    const names = rotationNames();
+    if (!names.length) return false;
+    let pool = names;
+    if (names.length > 1 && state.lastSpecial) {
+      const fresh = names.filter(name => name !== state.lastSpecial);
+      if (fresh.length) pool = fresh;
+    }
+    const action = pool[Math.floor(Math.random() * pool.length)];
+    return action ? runReaction(action) : false;
+  }
+
+  function refreshReaction() {
+    if (!state.started || reducedMotion || state.activity === 'quiet' || state.action !== 'idle') return false;
+    const now = Date.now();
+    if (now - state.lastRefreshReaction < 25000) return false;
+    const action = clipFor('peek') ? 'peek' : (clipFor('wave') ? 'wave' : null);
+    if (!action) return false;
+    state.lastRefreshReaction = now;
+    return runReaction(action, { maxMs: 3200 });
+  }
+
+  function nativePickup() {
+    stopTimers();
+    pointer = null;
+    state.advanceCurrent = false;
+    state.action = 'drag';
+    try { video.pause(); } catch (err) { /* noop */ }
+    state.actionTimer = setTimeout(() => {
+      state.actionTimer = 0;
+      if (state.action === 'drag') playIdle('drag-timeout');
+    }, 12000);
+  }
+
+  function nativeReaction(action, ms) {
+    pointer = null;
+    const wanted = clipFor(action) ? action : (clipFor('fall') ? 'fall' : (clipFor('wave') ? 'wave' : null));
+    if (!wanted) { playIdle('drop'); return false; }
+    const cap = Math.round(clamp(Number(ms) || 900, 800, 3000));
+    return runReaction(wanted, { maxMs: cap });
+  }
+
+  async function updatePetSettings(patch) {
+    const token = document.querySelector('meta[name="quota-control"]');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token && token.content) headers['X-Quota-Control'] = token.content;
+    const res = await fetch('/api/settings', {
+      method: 'POST', headers, body: JSON.stringify({ pet: patch }),
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).error || ''; } catch (err) { /* non-JSON error */ }
+      throw new Error(detail || ('HTTP ' + res.status));
+    }
+    return res.json();
+  }
+
+  async function menu(action) {
+    if (action === 'trick') return randomActionReaction();
+    if (!state.manifest) return false;
+    try {
+      if (action === 'next') {
+        const ids = Object.keys(state.manifest.characters || {});
+        if (ids.length < 2) return false;
+        const at = Math.max(0, ids.indexOf(state.character));
+        const next = ids[(at + 1) % ids.length];
+        await updatePetSettings({ character: next });
+        configure({ character: next });
+        tapReaction();
+        return true;
+      }
+      if (action === 'quiet') {
+        const target = state.activity === 'quiet' ? (state.quietReturn || 'normal') : 'quiet';
+        await updatePetSettings({ activity: target });
+        configure({ activity: target });
+        if (target !== 'quiet') tapReaction();
+        return true;
+      }
+      if (action === 'hide') {
+        await updatePetSettings({ enabled: false });
+        return true;
+      }
+    } catch (err) {
+      log('menu error', action, err && err.message);
+      return false;
+    }
+    return false;
+  }
+
+  function handleEvent(kind) {
+    if (kind === 'refresh') return refreshReaction();
+    return false;
+  }
+
+  function startCharacter(reason) {
+    stopTimers();
+    state.generation += 1;
+    state.lastSpecial = null;
+    state.repeat = 0;
+    state.action = null;
+    state.started = true;
+    const clips = currentClips();
+    if (!clips) {
+      // No clips yet for this character: show nothing rather than the old pet.
+      try { video.pause(); video.removeAttribute('src'); video.load(); } catch { /* noop */ }
+      log('no clips for', state.character, reason || '');
+      return;
+    }
+    playIdle(reason || 'start');
+  }
+
+  function applyConfig() {
+    state.started = false;
+    startCharacter('configure');
+  }
+
+  function configure(cfg) {
+    if (!cfg || typeof cfg !== 'object') return;
+    state.configReceived = true;
+    if (state.pendingStart) { clearTimeout(state.pendingStart); state.pendingStart = 0; }
+    const beforeChar = state.character;
+    const beforeActivity = state.activity;
+    const beforeLeave = state.allowLeave;
+    if (typeof cfg.character === 'string' && cfg.character) state.character = cfg.character;
+    if (typeof cfg.activity === 'string' && ['quiet', 'normal', 'playful'].includes(cfg.activity)) {
+      if (cfg.activity !== 'quiet') state.quietReturn = cfg.activity;
+      else if (state.activity !== 'quiet') state.quietReturn = state.activity;
+      state.activity = cfg.activity;
+    }
+    if (typeof cfg.allowLeave === 'boolean') state.allowLeave = cfg.allowLeave;
+    if (!state.manifest) return; // wait for the manifest; configure stores the values
+    const chars = state.manifest.characters || {};
+    if (!chars[state.character]) {
+      const fallback = chars.dafeiyu ? 'dafeiyu' : Object.keys(chars)[0];
+      if (fallback) { log('unknown character, fallback', state.character, '->', fallback); state.character = fallback; }
+    }
+    if (!state.started || beforeChar !== state.character || beforeActivity !== state.activity || beforeLeave !== state.allowLeave) {
+      startCharacter('configure');
+    }
+  }
+
+  function force(action) {
+    if (!state.manifest || !action) return false;
+    if (action === 'idle') { playIdle('force'); return true; }
+    if (!clipFor(action)) return false;
+    runSpecial(action);
+    return true;
+  }
+
+  function loadManifest() {
+    let attempts = 0;
+    const attempt = () => {
+      attempts += 1;
+      fetch('/pets/manifest.json', { cache: 'no-store' })
+        .then(resp => {
+          if (!resp.ok) throw new Error('manifest ' + resp.status);
+          return resp.json();
+        })
+        .then(manifest => {
+          if (!manifest || typeof manifest !== 'object' || !manifest.characters) throw new Error('bad manifest');
+          state.manifest = manifest;
+          state.manifestVersion = manifest.version != null ? manifest.version : 1;
+          const chars = manifest.characters;
+          if (!chars[state.character]) {
+            state.character = chars.dafeiyu ? 'dafeiyu' : Object.keys(chars)[0];
+          }
+          state.started = false;
+          // In the native app the helper always calls configure right after
+          // load; wait for it so the saved character never flashes.
+          if (state.nativeBridge && !state.configReceived) {
+            if (!state.pendingStart) state.pendingStart = setTimeout(() => {
+              state.pendingStart = 0;
+              if (!state.started && state.manifest) startCharacter('configure-timeout');
+            }, 1500);
+          } else startCharacter('loaded');
+        })
+        .catch(err => {
+          log('manifest error', err && err.message, 'attempt', attempts);
+          if (attempts < 5) setTimeout(attempt, 1500 * attempts);
+        });
+    };
+    attempt();
+  }
+
+  video.addEventListener('ended', () => {
+    if (!state.action || state.action === 'idle' || state.action === 'drag') return;
+    // Non-looping clips end on their own; the timer is only a fallback.
+    if (state.actionTimer) { clearTimeout(state.actionTimer); state.actionTimer = 0; }
+    finishTimedAction('ended');
+  });
+  video.addEventListener('error', () => {
+    if (state.action === 'idle') { log('idle video error'); return; }
+    if (state.action === 'drag') return;
+    log('video error', state.action);
+    if (state.actionTimer) { clearTimeout(state.actionTimer); state.actionTimer = 0; }
+    state.advanceCurrent = false;
+    playIdle('video-error');
+  });
+  video.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+    event.preventDefault();
+  });
+  video.addEventListener('pointermove', event => {
+    if (!pointer || event.pointerId !== pointer.id || pointer.dragging) return;
+    if (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) < 6) return;
+    pointer.dragging = true;
+    // The helper owns the native window drag and the landing animation.
+    postPet({ op: 'petDrag' });
+  });
+  function finishPointer(event) {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const dragged = pointer.dragging;
+    pointer = null;
+    if (!dragged && event.type === 'pointerup') tapReaction();
+  }
+  video.addEventListener('pointerup', finishPointer);
+  video.addEventListener('pointercancel', finishPointer);
+  video.addEventListener('lostpointercapture', event => {
+    if (pointer && event.pointerId === pointer.id) pointer = null;
+  });
+  if (reducedQuery && typeof reducedQuery.addEventListener === 'function') {
+    reducedQuery.addEventListener('change', ev => {
+      reducedMotion = !!ev.matches;
+      if (state.started) startCharacter('reduced-motion');
+    });
+  }
+
   window.qpet = {
-    setCharacter(name) {
-      pet.innerHTML = CHARACTERS[name] || CHARACTERS.fish;
-      pet.dataset.character = name;
-    },
-    play(action) {
-      pet.className = '';
-      void pet.offsetWidth;
-      pet.className = 'a-' + action;
-      clearTimeout(timer);
-      if (action !== 'sleep' && action !== 'idle') timer = setTimeout(() => { pet.className = 'a-idle'; }, 900);
-      if (action === 'sleep') timer = setTimeout(() => { pet.className = 'a-idle'; }, 2600);
-    },
+    configure,
+    force,
+    state: () => ({
+      character: state.character,
+      activity: state.activity,
+      allowLeave: state.allowLeave,
+      action: state.action,
+      loaded: !!state.manifest,
+      started: state.started,
+      isWebKit,
+      reducedMotion,
+      clips: currentClips() ? Object.keys(currentClips()) : [],
+    }),
+    manifest: () => state.manifest,
+    event: handleEvent,
+    menu,
+    tap: tapReaction,
+    nativePickup,
+    nativeReaction,
   };
-  window.qpet.setCharacter('fish');
+
+  loadManifest();
 })();
 </script>
 </body>

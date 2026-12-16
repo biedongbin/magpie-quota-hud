@@ -428,13 +428,19 @@ function renderSettings() {
   $('auto').disabled = busy;
   $('show-tokens').checked = data.settings.showTokens !== false;
   $('show-tokens').disabled = busy;
-  const pet = data.settings.pet || { enabled: true, character: 'fish' };
+  const pet = { enabled: true, character: 'dafeiyu', size: 'medium', activity: 'normal', allowLeave: false, ...(data.settings.pet || {}) };
   $('pet-on').checked = pet.enabled !== false;
   $('pet-on').disabled = busy;
   for (const button of document.querySelectorAll('#pet-characters [data-pet]')) {
     button.setAttribute('aria-checked', String(button.dataset.pet === pet.character));
     button.disabled = busy;
   }
+  $('pet-size').value = pet.size;
+  $('pet-size').disabled = busy;
+  $('pet-activity').value = pet.activity;
+  $('pet-activity').disabled = busy;
+  $('pet-roam').checked = pet.allowLeave === true;
+  $('pet-roam').disabled = busy;
   renderWindowStatus();
   renderAbout();
 }
@@ -554,8 +560,24 @@ function schedule() {
   clearTimeout(timer);
   timer = setTimeout(() => { if (document.hidden) schedule(); else load(); }, (data?.settings.refreshSeconds || 60) * 1000);
 }
+function quotaSignature(accounts) {
+  const volatile = new Set(['readAt', 'read_at', 'todayTokens', 'freshness']);
+  const clean = value => {
+    if (Array.isArray(value)) return value.map(clean);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value).sort()) {
+        if (!volatile.has(key)) out[key] = clean(value[key]);
+      }
+      return out;
+    }
+    return value;
+  };
+  try { return JSON.stringify(clean(accounts || [])); } catch { return ''; }
+}
 async function load(fresh = false) {
   if (busy || refreshing) return;
+  const before = data ? quotaSignature(data.accounts) : null;
   const version = ++readVersion;
   if (fresh) {
     refreshing = true;
@@ -564,7 +586,9 @@ async function load(fresh = false) {
   try {
     const next = await request(fresh ? 'api/refresh' : 'api/state', fresh ? {} : undefined);
     if (version === readVersion) {
+      const changed = before !== null && (fresh || quotaSignature(next.accounts) !== before);
       accept(next);
+      if (bridge && changed) post({ op: 'petEvent', event: 'refresh' });
       if (fresh) $('announce').textContent = next.magpie.error ? '刷新失败' : '已刷新';
     }
   } catch (e) {
@@ -719,6 +743,9 @@ $('pet-on').onchange = () => mutate('option-result', 'api/settings', { pet: { en
 for (const button of document.querySelectorAll('#pet-characters [data-pet]')) {
   button.onclick = () => mutate('option-result', 'api/settings', { pet: { character: button.dataset.pet } }, undefined, () => '已切换桌宠形象。');
 }
+$('pet-size').onchange = () => mutate('option-result', 'api/settings', { pet: { size: $('pet-size').value } }, undefined, () => '已更新桌宠设置。');
+$('pet-activity').onchange = () => mutate('option-result', 'api/settings', { pet: { activity: $('pet-activity').value } }, undefined, () => '已更新桌宠设置。');
+$('pet-roam').onchange = () => mutate('option-result', 'api/settings', { pet: { allowLeave: $('pet-roam').checked } }, undefined, () => '已更新桌宠设置。');
 $('copy-diagnostics').onclick = async () => {
   const text = diagnostics();
   try {

@@ -370,6 +370,81 @@ test('fresh readings are left alone, stale ones ask magpie to poll, throttled an
   }
 });
 
+test('pet settings default to the video pet and older state is normalized', async () => {
+  const { body } = await get('/api/state');
+  assert.deepEqual(body.settings.pet, { enabled: true, character: 'dafeiyu', size: 'medium', activity: 'normal', allowLeave: false });
+  const { load } = await import('../server/state.mjs');
+  const scratch = mkdtempSync(join(tmpdir(), 'qhud-pet-'));
+  writeFileSync(join(scratch, 'state.json'), JSON.stringify({
+    pet: { enabled: false, character: 'fish', size: 'huge', activity: 'wild', allowLeave: 'yes' },
+  }));
+  assert.deepEqual(load({ QHUD_STATE_DIR: scratch }).pet, { enabled: false, character: 'dafeiyu', size: 'medium', activity: 'normal', allowLeave: false });
+  writeFileSync(join(scratch, 'state.json'), JSON.stringify({
+    pet: { enabled: true, character: 'reginald', size: 'large', activity: 'playful', allowLeave: true },
+  }));
+  assert.deepEqual(load({ QHUD_STATE_DIR: scratch }).pet, { enabled: true, character: 'reginald', size: 'large', activity: 'playful', allowLeave: true });
+});
+
+test('pet settings validate each field and write pet.json', async () => {
+  const original = (await get('/api/state')).body.settings.pet;
+  for (const pet of [null, [], { character: 'fish' }, { size: 'huge' }, { activity: 'wild' }, { enabled: 'yes' }, { allowLeave: 1 }]) {
+    const bad = await post('/api/settings', { pet });
+    assert.equal(bad.status, 400, JSON.stringify(pet));
+    assert.deepEqual((await get('/api/state')).body.settings.pet, original, 'a refused change leaves the pet settings alone');
+  }
+  const updated = await post('/api/settings', { pet: { enabled: false, character: 'tom', size: 'large', activity: 'playful', allowLeave: true } });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(updated.body.settings.pet, { enabled: false, character: 'tom', size: 'large', activity: 'playful', allowLeave: true });
+  assert.deepEqual(JSON.parse(readFileSync(join(state, 'state.json'), 'utf8')).pet, updated.body.settings.pet);
+  assert.deepEqual(JSON.parse(readFileSync(join(state, 'pet.json'), 'utf8')), updated.body.settings.pet);
+  const partial = await post('/api/settings', { pet: { size: 'small' } });
+  assert.deepEqual(partial.body.settings.pet, { enabled: false, character: 'tom', size: 'small', activity: 'playful', allowLeave: true });
+  assert.deepEqual((await get('/api/appearance')).body.pet, partial.body.settings.pet);
+  const reset = await post('/api/settings', { pet: { enabled: true, character: 'dafeiyu', size: 'medium', activity: 'normal', allowLeave: false } });
+  assert.deepEqual(reset.body.settings.pet, original);
+});
+
+test('pet media is served openly with content types, HEAD and byte ranges', async () => {
+  const manifest = await fetch(base + '/pets/manifest.json');
+  assert.equal(manifest.status, 200);
+  assert.equal(manifest.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(manifest.headers.get('cache-control'), 'no-store');
+  const catalog = await manifest.json();
+  assert.ok(catalog.characters.dafeiyu, 'the manifest lists the new characters');
+  const media = await fetch(base + '/pets/dafeiyu/idle.webm');
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get('content-type'), 'video/webm');
+  assert.equal(media.headers.get('accept-ranges'), 'bytes');
+  assert.equal(media.headers.get('cache-control'), 'public, max-age=3600');
+  const bytes = Buffer.from(await media.arrayBuffer());
+  assert.ok(bytes.length > 1024);
+  assert.equal(media.headers.get('content-length'), String(bytes.length));
+  const range = await fetch(base + '/pets/dafeiyu/idle.webm', { headers: { range: 'bytes=0-99' } });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get('content-range'), `bytes 0-99/${bytes.length}`);
+  assert.equal(range.headers.get('content-length'), '100');
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()), bytes.subarray(0, 100));
+  const suffix = await fetch(base + '/pets/dafeiyu/idle.webm', { headers: { range: 'bytes=-10' } });
+  assert.equal(suffix.status, 206);
+  assert.equal(suffix.headers.get('content-range'), `bytes ${bytes.length - 10}-${bytes.length - 1}/${bytes.length}`);
+  assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), bytes.subarray(bytes.length - 10));
+  const open = await fetch(base + '/pets/dafeiyu/idle.webm', { headers: { range: 'bytes=100-' } });
+  assert.equal(open.status, 206);
+  assert.equal(open.headers.get('content-range'), `bytes 100-${bytes.length - 1}/${bytes.length}`);
+  const unsatisfied = await fetch(base + '/pets/dafeiyu/idle.webm', { headers: { range: `bytes=${bytes.length}-` } });
+  assert.equal(unsatisfied.status, 416);
+  assert.equal(unsatisfied.headers.get('content-range'), `bytes */${bytes.length}`);
+  const head = await fetch(base + '/pets/dafeiyu/idle.webm', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-length'), String(bytes.length));
+  assert.equal(await head.text(), '');
+  for (const attempt of ['/pets/..%2f..%2fpackage.json', '/pets/%2e%2e/package.json', '/pets/dafeiyu', '/pets/missing.json']) {
+    const r = await fetch(base + attempt);
+    assert.ok([403, 404].includes(r.status), `${attempt} got ${r.status}`);
+  }
+  assert.equal((await fetch(base + '/pets/manifest.json', { method: 'POST', headers: auth })).status, 405);
+});
+
 test.after(async () => {
   await svc.stop();
   await new Promise((r) => api.close(r));

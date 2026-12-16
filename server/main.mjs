@@ -71,6 +71,9 @@ function owns(pid, env = process.env) {
     const command = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8', timeout: 3000 });
     if (!command.includes('server/main.mjs')) return false;
     if (command.includes(pluginRoot())) return true;
+    // A release installed elsewhere (or an old unpacked copy whose folder was
+    // already removed) is still this plugin: the package name is in its path.
+    if (command.includes('magpie-quota-hud')) return true;
     // The previous release may live in another directory (an installed copy,
     // or a version unpacked by the package manager): its own package.json
     // still names this plugin.

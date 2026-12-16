@@ -68,9 +68,14 @@ test('SIGTERM closes the floating window, not just the port', async t => {
   }
   assert.ok(health.servicePid, 'the service starts');
   process.kill(health.servicePid, 'SIGTERM');
-  await new Promise(r => setTimeout(r, 1500));
+  // The shutdown handler kills the helper, then waits for it to disappear.
+  // Poll (rather than a fixed 1.5s sleep) so a busy parallel test run cannot
+  // turn a slow but correct shutdown into a timing failure.
   let alive = true;
-  try { process.kill(helper.pid, 0); } catch { alive = false; }
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await new Promise(r => setTimeout(r, 100));
+    try { process.kill(helper.pid, 0); } catch { alive = false; break; }
+  }
   assert.equal(alive, false, 'the panel must not outlive the service on SIGTERM');
   await service;
 });

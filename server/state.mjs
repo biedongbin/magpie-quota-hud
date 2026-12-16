@@ -11,14 +11,16 @@ import { stateDir, stateFile } from './paths.mjs';
 import { allowanceWindows } from './quotas.mjs';
 
 export const panelStyles = ['card', 'glass', 'compact', 'list', 'numbers'];
-export const petCharacters = ['fish', 'cousin', 'goku', 'saitama', 'gojo'];
+export const petCharacters = ['dafeiyu', 'tom', 'bugs', 'droopy', 'muscles', 'reginald'];
+export const petSizes = ['small', 'medium', 'large'];
+export const petActivities = ['quiet', 'normal', 'playful'];
 
 const defaults = {
   style: 'card',
   opacity: 1,          // the window's own background, 0.3–1
   contentOpacity: 1,   // logo, labels, values and meters, 0.1–1
   showTokens: true,    // today's token total after each account's quota
-  pet: { enabled: true, character: 'fish' }, // the desk pet
+  pet: { enabled: true, character: 'dafeiyu', size: 'medium', activity: 'normal', allowLeave: false }, // the desk pet
   selection: [],      // HUD slugs chosen for the export
   floatingOrder: [],
   floatingSelection: null, // null follows every account, [] hides all accounts
@@ -47,6 +49,9 @@ export function load(env = process.env) {
     pet: {
       enabled: saved?.pet?.enabled !== false,
       character: petCharacters.includes(saved?.pet?.character) ? saved.pet.character : defaults.pet.character,
+      size: petSizes.includes(saved?.pet?.size) ? saved.pet.size : defaults.pet.size,
+      activity: petActivities.includes(saved?.pet?.activity) ? saved.pet.activity : defaults.pet.activity,
+      allowLeave: saved?.pet?.allowLeave === true,
     },
     selection: Array.isArray(saved?.selection) ? saved.selection : [],
     float: { ...defaults.float, ...(saved?.float || {}) },
