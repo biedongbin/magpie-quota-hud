@@ -165,6 +165,7 @@ magpie plugin add magpie-quota-hud
 
 ## 致谢
 
+- [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) —— 我们的大肥鱼（Dafeiyu）桌宠素材上游。我们选用了该仓库 115 段官方透明动作中的 20 段 640×360 片段（WebM；对应 HEVC-alpha MOV 优先取自上游 [`assets-mov` release](https://github.com/PC2005-cloud/dsh-pet/releases/tag/assets-mov)，其余 5 段重编码并校验了 alpha 与帧数）。上游代码为 MIT；Q 版大肥鱼形象为 DeepSeek/大肥鱼二创，许可为 CC BY-NC-SA 4.0（署名、非商业性使用、相同方式共享）。逐片段映射、修订与许可说明见 [docs/pets/sources/dafeiyu.md](docs/pets/sources/dafeiyu.md) 与 [docs/pets/ATTRIBUTION.md](docs/pets/ATTRIBUTION.md)。独立桌宠项目见 [Bai-Cute/big-blue-fish-desktop-pet](https://github.com/Bai-Cute/big-blue-fish-desktop-pet)。
 - [Magpie](https://usemagpie.ai) —— 服务商生态、本地网关与插件宿主。
 - [Claude Code](https://claude.com/claude-code) —— 状态栏集成。
 - [CCS](https://github.com/biedongbin/claude-code-session-manager) —— README 结构与演示视频思路。
